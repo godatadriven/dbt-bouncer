@@ -3,6 +3,7 @@
 #:schema https://www.schemastore.org/prek.json
 
 exclude = { glob = "dist/**" }  # exclude the dist/ directory where packaged distributables (like compiled .whl wheels and .tar.gz source distributions) are placed.
+minimum_prek_version = "0.5.12"  # builtin hooks below need this version or later.
 
 [priorities]
 checks = 30
