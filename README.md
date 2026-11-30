@@ -60,8 +60,8 @@
 | src/dbt\_bouncer/cli/baseline/utils.py                      |       30 |        0 |        2 |        0 |     100% |           |
 | src/dbt\_bouncer/cli/explain/\_\_init\_\_.py                |       25 |        0 |        6 |        0 |     100% |           |
 | src/dbt\_bouncer/cli/explain/utils.py                       |       57 |        0 |       18 |        0 |     100% |           |
-| src/dbt\_bouncer/cli/init/\_\_init\_\_.py                   |       42 |        0 |        8 |        0 |     100% |           |
-| src/dbt\_bouncer/cli/init/utils.py                          |       34 |        0 |        6 |        0 |     100% |           |
+| src/dbt\_bouncer/cli/init/\_\_init\_\_.py                   |       46 |        0 |       10 |        0 |     100% |           |
+| src/dbt\_bouncer/cli/init/utils.py                          |       38 |        0 |        6 |        0 |     100% |           |
 | src/dbt\_bouncer/cli/list/\_\_init\_\_.py                   |       18 |        0 |        4 |        0 |     100% |           |
 | src/dbt\_bouncer/cli/list/utils.py                          |       44 |        0 |       12 |        0 |     100% |           |
 | src/dbt\_bouncer/cli/mcp/\_\_init\_\_.py                    |       12 |        0 |        0 |        0 |     100% |           |
@@ -94,7 +94,7 @@
 | src/dbt\_bouncer/types.py                                   |       19 |        0 |        4 |        0 |     100% |           |
 | src/dbt\_bouncer/utils.py                                   |      392 |        0 |      152 |        0 |     100% |           |
 | src/dbt\_bouncer/version.py                                 |        2 |        0 |        0 |        0 |     100% |           |
-| **TOTAL**                                                   | **5308** |    **0** | **1800** |    **0** | **100%** |           |
+| **TOTAL**                                                   | **5316** |    **0** | **1802** |    **0** | **100%** |           |
 
 
 ## Setup coverage badge
