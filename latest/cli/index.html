@@ -991,6 +991,40 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#options_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Options
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Options">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#-force-y" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>--force</code>, <code>-y</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#-output-file_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>--output-file</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#-preset_1" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -998,6 +1032,11 @@
       </span>
     </span>
   </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
         
@@ -1030,7 +1069,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#options_3" class="md-nav__link">
+  <a href="#options_4" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Options
@@ -1075,7 +1114,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#options_4" class="md-nav__link">
+  <a href="#options_5" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Options
@@ -1131,7 +1170,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#options_5" class="md-nav__link">
+  <a href="#options_6" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
         Options
@@ -1781,10 +1820,30 @@ at 120 columns. Set the standard <code>COLUMNS</code> environment variable to us
 <li>Whether to check that all models have a unique test</li>
 <li>Whether to enforce naming conventions for staging models</li>
 </ul>
-<p>If a <code>dbt-bouncer.yml</code> file already exists, you will be prompted before it is overwritten.</p>
-<h3 id="-preset_1"><code>--preset</code><a class="headerlink" href="#-preset_1" title="Permanent link">#</a></h3>
-<p>Instead of the interactive questions, <code>init --preset &lt;name&gt;</code> writes a bundled preset to <code>dbt-bouncer.yml</code> non-interactively. The comments in the preset are kept, so you get an editable, documented starting point.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>dbt-bouncer<span class="w"> </span>init<span class="w"> </span>--preset<span class="w"> </span>standard
+<p>Generated files include a <code># yaml-language-server: $schema=...</code> header at the top so editors with YAML schema support provide autocomplete and validation out of the box.</p>
+<p>If the target file already exists, you will be prompted before it is overwritten unless <code>--force</code> / <code>-y</code> is passed.</p>
+<h3 id="options_3">Options<a class="headerlink" href="#options_3" title="Permanent link">#</a></h3>
+<h4 id="-force-y"><code>--force</code>, <code>-y</code><a class="headerlink" href="#-force-y" title="Permanent link">#</a></h4>
+<p><strong>Type:</strong> Flag
+<strong>Default:</strong> False
+<strong>Required:</strong> No</p>
+<p>Overwrite an existing config file without prompting. Useful for non-interactive scripts.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a>dbt-bouncer<span class="w"> </span>init<span class="w"> </span>--preset<span class="w"> </span>standard<span class="w"> </span>--force
+</span></code></pre></div>
+<h4 id="-output-file_1"><code>--output-file</code><a class="headerlink" href="#-output-file_1" title="Permanent link">#</a></h4>
+<p><strong>Type:</strong> Path
+<strong>Default:</strong> <code>dbt-bouncer.yml</code>
+<strong>Required:</strong> No</p>
+<p>Path where the generated configuration file should be written. Parent directories are created automatically if needed.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>dbt-bouncer<span class="w"> </span>init<span class="w"> </span>--preset<span class="w"> </span>standard<span class="w"> </span>--output-file<span class="w"> </span>config/dbt-bouncer.yaml
+</span></code></pre></div>
+<h4 id="-preset_1"><code>--preset</code><a class="headerlink" href="#-preset_1" title="Permanent link">#</a></h4>
+<p><strong>Type:</strong> Choice
+<strong>Options:</strong> <code>minimal</code>, <code>standard</code>, <code>strict</code>
+<strong>Default:</strong> None
+<strong>Required:</strong> No</p>
+<p>Instead of the interactive questions, <code>init --preset &lt;name&gt;</code> writes a bundled preset to the config file non-interactively. The comments and schema header in the preset are kept, so you get an editable, documented starting point.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>dbt-bouncer<span class="w"> </span>init<span class="w"> </span>--preset<span class="w"> </span>standard
 </span></code></pre></div>
 <p>See <a href="#presets">Presets</a> for what each preset contains.</p>
 <h2 id="presets">presets<a class="headerlink" href="#presets" title="Permanent link">#</a></h2>
@@ -1821,19 +1880,19 @@ at 120 columns. Set the standard <code>COLUMNS</code> environment variable to us
 <ul>
 <li>Run it directly, no config file needed:</li>
 </ul>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a>dbt-bouncer<span class="w"> </span>run<span class="w"> </span>--preset<span class="w"> </span>strict
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>dbt-bouncer<span class="w"> </span>run<span class="w"> </span>--preset<span class="w"> </span>strict
 </span></code></pre></div>
 <ul>
 <li>Scaffold an editable copy and extend it:</li>
 </ul>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a>dbt-bouncer<span class="w"> </span>init<span class="w"> </span>--preset<span class="w"> </span>strict
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a>dbt-bouncer<span class="w"> </span>init<span class="w"> </span>--preset<span class="w"> </span>strict
 </span></code></pre></div>
 <p>To add catalog checks (needs <code>catalog.json</code>) or run-results checks (needs <code>run_results.json</code>), scaffold a copy and add those categories yourself.</p>
 <h2 id="list">list<a class="headerlink" href="#list" title="Permanent link">#</a></h2>
 <p>The <code>list</code> subcommand lists all available dbt-bouncer checks, grouped by category:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a>dbt-bouncer<span class="w"> </span>list
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>dbt-bouncer<span class="w"> </span>list
 </span></code></pre></div>
-<h3 id="options_3">Options<a class="headerlink" href="#options_3" title="Permanent link">#</a></h3>
+<h3 id="options_4">Options<a class="headerlink" href="#options_4" title="Permanent link">#</a></h3>
 <h4 id="-output-format_1"><code>--output-format</code><a class="headerlink" href="#-output-format_1" title="Permanent link">#</a></h4>
 <p><strong>Type:</strong> Choice
 <strong>Options:</strong> <code>json</code>, <code>text</code>
@@ -1841,31 +1900,31 @@ at 120 columns. Set the standard <code>COLUMNS</code> environment variable to us
 <strong>Required:</strong> No</p>
 <p>Controls the output format. Use <code>json</code> for machine-readable output.</p>
 <p><strong>Examples:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="c1"># List checks as human-readable text (default)</span>
-</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>dbt-bouncer<span class="w"> </span>list
-</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a>
-</span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="c1"># List checks as JSON</span>
-</span><span id="__span-32-5"><a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a>dbt-bouncer<span class="w"> </span>list<span class="w"> </span>--output-format<span class="w"> </span>json
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="c1"># List checks as human-readable text (default)</span>
+</span><span id="__span-34-2"><a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>dbt-bouncer<span class="w"> </span>list
+</span><span id="__span-34-3"><a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a>
+</span><span id="__span-34-4"><a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a><span class="c1"># List checks as JSON</span>
+</span><span id="__span-34-5"><a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a>dbt-bouncer<span class="w"> </span>list<span class="w"> </span>--output-format<span class="w"> </span>json
 </span></code></pre></div>
 <h2 id="explain">explain<a class="headerlink" href="#explain" title="Permanent link">#</a></h2>
 <p>The <code>explain</code> subcommand describes one check: what it does, its configurable parameters, and example usage. It works offline and does not need dbt artifacts:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a>dbt-bouncer<span class="w"> </span>explain<span class="w"> </span>check_model_names
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>dbt-bouncer<span class="w"> </span>explain<span class="w"> </span>check_model_names
 </span></code></pre></div>
 <p>A check can be referenced by its name or by its rule code, so <code>dbt-bouncer explain MO038</code> shows the same output. An unknown name or code exits with code 2 (<code>CONFIG_ERROR</code>) and prints the closest match.</p>
 <p>Example output:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-34-1"><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a>╭─ check_model_names (MO038) ─────────────────────────────────────╮
-</span><span id="__span-34-2"><a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a>│ Models must have a name that matches the supplied regex.        │
-</span><span id="__span-34-3"><a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a>│ ...                                                             │
-</span><span id="__span-34-4"><a id="__codelineno-34-4" name="__codelineno-34-4" href="#__codelineno-34-4"></a>╰────────────────────────────────────────────────────── manifest ─╯
-</span><span id="__span-34-5"><a id="__codelineno-34-5" name="__codelineno-34-5" href="#__codelineno-34-5"></a>Parameters
-</span><span id="__span-34-6"><a id="__codelineno-34-6" name="__codelineno-34-6" href="#__codelineno-34-6"></a>╭─────────────────────┬──────┬──────────┬─────────╮
-</span><span id="__span-34-7"><a id="__codelineno-34-7" name="__codelineno-34-7" href="#__codelineno-34-7"></a>│ Name                │ Type │ Required │ Default │
-</span><span id="__span-34-8"><a id="__codelineno-34-8" name="__codelineno-34-8" href="#__codelineno-34-8"></a>├─────────────────────┼──────┼──────────┼─────────┤
-</span><span id="__span-34-9"><a id="__codelineno-34-9" name="__codelineno-34-9" href="#__codelineno-34-9"></a>│ model_name_pattern  │ str  │   yes    │ -       │
-</span><span id="__span-34-10"><a id="__codelineno-34-10" name="__codelineno-34-10" href="#__codelineno-34-10"></a>╰─────────────────────┴──────┴──────────┴─────────╯
-</span><span id="__span-34-11"><a id="__codelineno-34-11" name="__codelineno-34-11" href="#__codelineno-34-11"></a>Documentation: https://godatadriven.github.io/dbt-bouncer/checks/manifest/models/naming/
+<div class="language-text highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>╭─ check_model_names (MO038) ─────────────────────────────────────╮
+</span><span id="__span-36-2"><a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a>│ Models must have a name that matches the supplied regex.        │
+</span><span id="__span-36-3"><a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a>│ ...                                                             │
+</span><span id="__span-36-4"><a id="__codelineno-36-4" name="__codelineno-36-4" href="#__codelineno-36-4"></a>╰────────────────────────────────────────────────────── manifest ─╯
+</span><span id="__span-36-5"><a id="__codelineno-36-5" name="__codelineno-36-5" href="#__codelineno-36-5"></a>Parameters
+</span><span id="__span-36-6"><a id="__codelineno-36-6" name="__codelineno-36-6" href="#__codelineno-36-6"></a>╭─────────────────────┬──────┬──────────┬─────────╮
+</span><span id="__span-36-7"><a id="__codelineno-36-7" name="__codelineno-36-7" href="#__codelineno-36-7"></a>│ Name                │ Type │ Required │ Default │
+</span><span id="__span-36-8"><a id="__codelineno-36-8" name="__codelineno-36-8" href="#__codelineno-36-8"></a>├─────────────────────┼──────┼──────────┼─────────┤
+</span><span id="__span-36-9"><a id="__codelineno-36-9" name="__codelineno-36-9" href="#__codelineno-36-9"></a>│ model_name_pattern  │ str  │   yes    │ -       │
+</span><span id="__span-36-10"><a id="__codelineno-36-10" name="__codelineno-36-10" href="#__codelineno-36-10"></a>╰─────────────────────┴──────┴──────────┴─────────╯
+</span><span id="__span-36-11"><a id="__codelineno-36-11" name="__codelineno-36-11" href="#__codelineno-36-11"></a>Documentation: https://godatadriven.github.io/dbt-bouncer/checks/manifest/models/naming/
 </span></code></pre></div>
-<h3 id="options_4">Options<a class="headerlink" href="#options_4" title="Permanent link">#</a></h3>
+<h3 id="options_5">Options<a class="headerlink" href="#options_5" title="Permanent link">#</a></h3>
 <h4 id="-custom-checks-dir"><code>--custom-checks-dir</code><a class="headerlink" href="#-custom-checks-dir" title="Permanent link">#</a></h4>
 <p><strong>Type:</strong> Path
 <strong>Default:</strong> None
@@ -1878,25 +1937,25 @@ at 120 columns. Set the standard <code>COLUMNS</code> environment variable to us
 <strong>Required:</strong> No</p>
 <p>Controls the output format. Use <code>json</code> for machine-readable output.</p>
 <p><strong>Example:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-35-1"><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a>dbt-bouncer<span class="w"> </span>explain<span class="w"> </span>check_model_names<span class="w"> </span>--output-format<span class="w"> </span>json
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>dbt-bouncer<span class="w"> </span>explain<span class="w"> </span>check_model_names<span class="w"> </span>--output-format<span class="w"> </span>json
 </span></code></pre></div>
 <h2 id="studio">studio<a class="headerlink" href="#studio" title="Permanent link">#</a></h2>
 <p>The <code>studio</code> subcommand prints the Terminal Studio dashboard. The dashboard shows every available check in one table, marks the checks your config activates, and prints the full details of a single check when the filters narrow the table to one row:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-36-1"><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a>dbt-bouncer<span class="w"> </span>studio
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>dbt-bouncer<span class="w"> </span>studio
 </span></code></pre></div>
 <p>The command renders once and exits. It does not need dbt artifacts. Pass <code>--config-file</code> to mark active checks, and pass <code>--results-file</code> to show error and warning counts from a previous run.</p>
 <p>Example output:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-37-1"><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a>╭──────────────────────────────────────────────────────────────────────╮
-</span><span id="__span-37-2"><a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a>│ dbt-bouncer studio  vX.X.X | search: &#39;alias&#39;  (1 checks, 1 active)    │
-</span><span id="__span-37-3"><a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a>╰──────────────────────────────────────────────────────────────────────╯
-</span><span id="__span-37-4"><a id="__codelineno-37-4" name="__codelineno-37-4" href="#__codelineno-37-4"></a>                     Available &amp; Configured Checks
-</span><span id="__span-37-5"><a id="__codelineno-37-5" name="__codelineno-37-5" href="#__codelineno-37-5"></a>╭───────────┬────────────────────┬──────────┬──────────┬───────────────╮
-</span><span id="__span-37-6"><a id="__codelineno-37-6" name="__codelineno-37-6" href="#__codelineno-37-6"></a>│ Rule Code │ Check Name         │ Category │  Active  │ Description   │
-</span><span id="__span-37-7"><a id="__codelineno-37-7" name="__codelineno-37-7" href="#__codelineno-37-7"></a>├───────────┼────────────────────┼──────────┼──────────┼───────────────┤
-</span><span id="__span-37-8"><a id="__codelineno-37-8" name="__codelineno-37-8" href="#__codelineno-37-8"></a>│ MO058     │ check_model_alias  │ manifest │ ✓ active │ Models must…  │
-</span><span id="__span-37-9"><a id="__codelineno-37-9" name="__codelineno-37-9" href="#__codelineno-37-9"></a>╰───────────┴────────────────────┴──────────┴──────────┴───────────────╯
+<div class="language-text highlight"><pre><span></span><code><span id="__span-39-1"><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a>╭──────────────────────────────────────────────────────────────────────╮
+</span><span id="__span-39-2"><a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a>│ dbt-bouncer studio  vX.X.X | search: &#39;alias&#39;  (1 checks, 1 active)    │
+</span><span id="__span-39-3"><a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a>╰──────────────────────────────────────────────────────────────────────╯
+</span><span id="__span-39-4"><a id="__codelineno-39-4" name="__codelineno-39-4" href="#__codelineno-39-4"></a>                     Available &amp; Configured Checks
+</span><span id="__span-39-5"><a id="__codelineno-39-5" name="__codelineno-39-5" href="#__codelineno-39-5"></a>╭───────────┬────────────────────┬──────────┬──────────┬───────────────╮
+</span><span id="__span-39-6"><a id="__codelineno-39-6" name="__codelineno-39-6" href="#__codelineno-39-6"></a>│ Rule Code │ Check Name         │ Category │  Active  │ Description   │
+</span><span id="__span-39-7"><a id="__codelineno-39-7" name="__codelineno-39-7" href="#__codelineno-39-7"></a>├───────────┼────────────────────┼──────────┼──────────┼───────────────┤
+</span><span id="__span-39-8"><a id="__codelineno-39-8" name="__codelineno-39-8" href="#__codelineno-39-8"></a>│ MO058     │ check_model_alias  │ manifest │ ✓ active │ Models must…  │
+</span><span id="__span-39-9"><a id="__codelineno-39-9" name="__codelineno-39-9" href="#__codelineno-39-9"></a>╰───────────┴────────────────────┴──────────┴──────────┴───────────────╯
 </span></code></pre></div>
-<h3 id="options_5">Options<a class="headerlink" href="#options_5" title="Permanent link">#</a></h3>
+<h3 id="options_6">Options<a class="headerlink" href="#options_6" title="Permanent link">#</a></h3>
 <h4 id="-category-c"><code>--category</code>, <code>-c</code><a class="headerlink" href="#-category-c" title="Permanent link">#</a></h4>
 <p><strong>Type:</strong> Choice
 <strong>Options:</strong> <code>catalog_checks</code>, <code>info_schema_checks</code>, <code>manifest_checks</code>, <code>run_results_checks</code>
@@ -1904,7 +1963,7 @@ at 120 columns. Set the standard <code>COLUMNS</code> environment variable to us
 <strong>Required:</strong> No</p>
 <p>Shows only the checks in one category. An invalid category exits with code <code>2</code> (<code>CONFIG_ERROR</code>).</p>
 <p><strong>Example:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>dbt-bouncer<span class="w"> </span>studio<span class="w"> </span>--category<span class="w"> </span>manifest_checks
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-40-1"><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a>dbt-bouncer<span class="w"> </span>studio<span class="w"> </span>--category<span class="w"> </span>manifest_checks
 </span></code></pre></div>
 <h4 id="-config-file_2"><code>--config-file</code><a class="headerlink" href="#-config-file_2" title="Permanent link">#</a></h4>
 <p><strong>Type:</strong> Path
@@ -1912,7 +1971,7 @@ at 120 columns. Set the standard <code>COLUMNS</code> environment variable to us
 <strong>Required:</strong> No</p>
 <p>Location of the config file (YML, YAML, or TOML). The dashboard reads it to mark which checks are active in your project. Without this option, no check is marked active.</p>
 <p><strong>Example:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-39-1"><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a>dbt-bouncer<span class="w"> </span>studio<span class="w"> </span>--config-file<span class="w"> </span>dbt-bouncer.yml
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-41-1"><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a>dbt-bouncer<span class="w"> </span>studio<span class="w"> </span>--config-file<span class="w"> </span>dbt-bouncer.yml
 </span></code></pre></div>
 <h4 id="-custom-checks-dir_1"><code>--custom-checks-dir</code><a class="headerlink" href="#-custom-checks-dir_1" title="Permanent link">#</a></h4>
 <p><strong>Type:</strong> Path
@@ -1925,8 +1984,8 @@ at 120 columns. Set the standard <code>COLUMNS</code> environment variable to us
 <strong>Required:</strong> No</p>
 <p>Path to a dbt-bouncer JSON output file, written by <code>dbt-bouncer run --output-file results.json --output-format json</code>. The dashboard adds the error and warning count for each check. This is not dbt's own <code>run_results.json</code>.</p>
 <p><strong>Example:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-40-1"><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a>dbt-bouncer<span class="w"> </span>run<span class="w"> </span>--output-file<span class="w"> </span>results.json<span class="w"> </span>--output-format<span class="w"> </span>json
-</span><span id="__span-40-2"><a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a>dbt-bouncer<span class="w"> </span>studio<span class="w"> </span>--results-file<span class="w"> </span>results.json
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-42-1"><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a>dbt-bouncer<span class="w"> </span>run<span class="w"> </span>--output-file<span class="w"> </span>results.json<span class="w"> </span>--output-format<span class="w"> </span>json
+</span><span id="__span-42-2"><a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a>dbt-bouncer<span class="w"> </span>studio<span class="w"> </span>--results-file<span class="w"> </span>results.json
 </span></code></pre></div>
 <h4 id="-search-s"><code>--search</code>, <code>-s</code><a class="headerlink" href="#-search-s" title="Permanent link">#</a></h4>
 <p><strong>Type:</strong> String
@@ -1934,11 +1993,11 @@ at 120 columns. Set the standard <code>COLUMNS</code> environment variable to us
 <strong>Required:</strong> No</p>
 <p>Shows only the checks whose name, rule code, or description contains the supplied text.</p>
 <p><strong>Example:</strong></p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-41-1"><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a>dbt-bouncer<span class="w"> </span>studio<span class="w"> </span>--search<span class="w"> </span><span class="nb">alias</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-43-1"><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a>dbt-bouncer<span class="w"> </span>studio<span class="w"> </span>--search<span class="w"> </span><span class="nb">alias</span>
 </span></code></pre></div>
 <h2 id="mcp">mcp<a class="headerlink" href="#mcp" title="Permanent link">#</a></h2>
 <p>The <code>mcp</code> subcommand starts a <a href="https://modelcontextprotocol.io">Model Context Protocol</a> server on the stdio transport:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-42-1"><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a>dbt-bouncer<span class="w"> </span>mcp
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-44-1"><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a>dbt-bouncer<span class="w"> </span>mcp
 </span></code></pre></div>
 <p>This lets AI coding agents (Claude Code, Cursor, etc.) query and run dbt-bouncer. The server exposes four tools:</p>
 <ul>
@@ -1948,17 +2007,17 @@ at 120 columns. Set the standard <code>COLUMNS</code> environment variable to us
 <li><code>run_checks</code>: Run the configured checks against the project's dbt artifacts. This requires at minimum a <code>manifest.json</code> (from <code>dbt parse</code>).</li>
 </ul>
 <p>The command requires the optional <code>mcp</code> dependency:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-43-1"><a id="__codelineno-43-1" name="__codelineno-43-1" href="#__codelineno-43-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">&#39;dbt-bouncer[mcp]&#39;</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-45-1"><a id="__codelineno-45-1" name="__codelineno-45-1" href="#__codelineno-45-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">&#39;dbt-bouncer[mcp]&#39;</span>
 </span></code></pre></div>
 <p>Example client configuration (Claude Code, <code>.mcp.json</code>):</p>
-<div class="language-json highlight"><pre><span></span><code><span id="__span-44-1"><a id="__codelineno-44-1" name="__codelineno-44-1" href="#__codelineno-44-1"></a><span class="p">{</span>
-</span><span id="__span-44-2"><a id="__codelineno-44-2" name="__codelineno-44-2" href="#__codelineno-44-2"></a><span class="w">  </span><span class="nt">&quot;mcpServers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-44-3"><a id="__codelineno-44-3" name="__codelineno-44-3" href="#__codelineno-44-3"></a><span class="w">    </span><span class="nt">&quot;dbt-bouncer&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-44-4"><a id="__codelineno-44-4" name="__codelineno-44-4" href="#__codelineno-44-4"></a><span class="w">      </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;dbt-bouncer&quot;</span><span class="p">,</span>
-</span><span id="__span-44-5"><a id="__codelineno-44-5" name="__codelineno-44-5" href="#__codelineno-44-5"></a><span class="w">      </span><span class="nt">&quot;args&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;mcp&quot;</span><span class="p">]</span>
-</span><span id="__span-44-6"><a id="__codelineno-44-6" name="__codelineno-44-6" href="#__codelineno-44-6"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-44-7"><a id="__codelineno-44-7" name="__codelineno-44-7" href="#__codelineno-44-7"></a><span class="w">  </span><span class="p">}</span>
-</span><span id="__span-44-8"><a id="__codelineno-44-8" name="__codelineno-44-8" href="#__codelineno-44-8"></a><span class="p">}</span>
+<div class="language-json highlight"><pre><span></span><code><span id="__span-46-1"><a id="__codelineno-46-1" name="__codelineno-46-1" href="#__codelineno-46-1"></a><span class="p">{</span>
+</span><span id="__span-46-2"><a id="__codelineno-46-2" name="__codelineno-46-2" href="#__codelineno-46-2"></a><span class="w">  </span><span class="nt">&quot;mcpServers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-46-3"><a id="__codelineno-46-3" name="__codelineno-46-3" href="#__codelineno-46-3"></a><span class="w">    </span><span class="nt">&quot;dbt-bouncer&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-46-4"><a id="__codelineno-46-4" name="__codelineno-46-4" href="#__codelineno-46-4"></a><span class="w">      </span><span class="nt">&quot;command&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;dbt-bouncer&quot;</span><span class="p">,</span>
+</span><span id="__span-46-5"><a id="__codelineno-46-5" name="__codelineno-46-5" href="#__codelineno-46-5"></a><span class="w">      </span><span class="nt">&quot;args&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;mcp&quot;</span><span class="p">]</span>
+</span><span id="__span-46-6"><a id="__codelineno-46-6" name="__codelineno-46-6" href="#__codelineno-46-6"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-46-7"><a id="__codelineno-46-7" name="__codelineno-46-7" href="#__codelineno-46-7"></a><span class="w">  </span><span class="p">}</span>
+</span><span id="__span-46-8"><a id="__codelineno-46-8" name="__codelineno-46-8" href="#__codelineno-46-8"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="exit-codes">Exit codes<a class="headerlink" href="#exit-codes" title="Permanent link">#</a></h2>
 <p><code>dbt-bouncer</code> returns distinct exit codes so that CI pipelines and scripts can tell a check failure apart from a setup problem:</p>
