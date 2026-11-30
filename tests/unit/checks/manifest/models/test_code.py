@@ -248,6 +248,11 @@ class TestCheckModelDoesNotUseCartesianJoin:
                 id="constant_on_allowed",
             ),
             pytest.param(
+                "SELECT 1 FROM a CROSS JOIN generate_series(1, 3)",
+                check_passes,
+                id="explicit_cross_join_table_function_allowed",
+            ),
+            pytest.param(
                 "{# note\nSELECT a.id FROM table_a a CROSS JOIN table_b b",
                 check_passes,
                 id="fallback_regex_scan_cross_join_allowed",
@@ -304,6 +309,31 @@ class TestCheckModelDoesNotUseCartesianJoin:
             "check_model_does_not_use_cartesian_join",
             model={"raw_code": raw_code},
             match=match,
+        )
+
+    @pytest.mark.parametrize(
+        "raw_code",
+        [
+            pytest.param("SELECT 1 FROM a JOIN b", id="bare"),
+            pytest.param("SELECT 1 FROM a /* CROSS */ JOIN b", id="comment"),
+            pytest.param(
+                "SELECT 1 FROM a JOIN generate_series(1, 3)", id="table_function"
+            ),
+            pytest.param(
+                "SELECT 1 FROM a CROSS JOIN b JOIN c", id="after_explicit_cross_join"
+            ),
+            pytest.param(
+                "SELECT 1 FROM a JOIN (SELECT x FROM t CROSS JOIN u) AS s",
+                id="subquery_with_cross_join",
+            ),
+        ],
+    )
+    def test_bare_join_is_not_an_allowed_cross_join(self, raw_code):
+        check_fails(
+            "check_model_does_not_use_cartesian_join",
+            model={"raw_code": raw_code},
+            allow_explicit_cross_join=True,
+            match=r"uses a `JOIN` without an `ON` or `USING` clause\.",
         )
 
     @pytest.mark.parametrize(
