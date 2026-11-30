@@ -89,7 +89,10 @@ def _extract_skip_checks(meta: dict[str, Any]) -> frozenset[str]:
     if not isinstance(bouncer_meta, dict):
         return _EMPTY_SKIP
     raw_skip = dict.get(bouncer_meta, "skip_checks")
-    return frozenset(raw_skip) if raw_skip else _EMPTY_SKIP
+    if not raw_skip:
+        return _EMPTY_SKIP
+    # A bare string names one check; frozenset("abc") would split it into characters.
+    return frozenset((raw_skip,)) if isinstance(raw_skip, str) else frozenset(raw_skip)
 
 
 def _get_resource_meta(
@@ -414,11 +417,7 @@ class _CheckMatcher:
                 file_path = getattr(resource, "original_file_path", None)
                 unique_id = getattr(resource, "unique_id", None)
                 inner_resource = getattr(resource, iterate_value, resource)
-            cleaned_path = (
-                clean_path_str(file_path)
-                if file_path and "\\" in file_path
-                else (file_path or "")
-            )
+            cleaned_path = clean_path_str(file_path or "")
             out.append(
                 _ResourceFacts(
                     resource=resource,
@@ -597,10 +596,10 @@ def _iterating_check_entries(
 def _assemble_checks_to_run(ctx: "BouncerContext") -> list[CheckToRun]:
     """Match checks to resources and build the run list.
 
-    Groups enabled checks by resource type (preserving index order within each
-    group) so per-resource facts, compiled path patterns, selectors, and
-    ``skip_checks`` lookups are computed once per resource type and reused
-    across every check targeting that type.
+    Iterates checks in config ``index`` order, so results (and every output
+    format) keep the order of the config file. Per-resource facts, compiled
+    path patterns, selectors, and ``skip_checks`` lookups are memoised by
+    ``_CheckMatcher`` per resource type and reused across checks.
 
     Returns:
         list[CheckToRun]: The assembled checks, ready for execution.
@@ -614,29 +613,26 @@ def _assemble_checks_to_run(ctx: "BouncerContext") -> list[CheckToRun]:
     for check_category in ctx.check_categories:
         list_of_check_configs.extend(getattr(ctx.bouncer_config, check_category))
 
-    grouped: dict[str | None, list[Any]] = {}
-    for check in sorted(list_of_check_configs, key=operator.attrgetter("index")):
-        check.set_context(check_ctx)
-        grouped.setdefault(_iterate_value_for(check.__class__), []).append(check)
-
     checks_to_run: list[CheckToRun] = []
-    for iterate_value, checks in grouped.items():
+    for check in sorted(list_of_check_configs, key=operator.attrgetter("index")):
+        # The context is identical for every resource, so set it once on the
+        # shared check-config instance rather than per match.
+        check.set_context(check_ctx)
+        iterate_value = _iterate_value_for(check.__class__)
         if iterate_value is not None:
-            for check in checks:
-                checks_to_run.extend(
-                    _iterating_check_entries(check, iterate_value, matcher)
-                )
+            checks_to_run.extend(
+                _iterating_check_entries(check, iterate_value, matcher)
+            )
         else:
-            for check in checks:
-                checks_to_run.append(
-                    {
-                        "check": check,
-                        "check_run_id": f"{check.name}:{check.index}",
-                        "file_path": None,
-                        "severity": check.severity,
-                        "unique_id": None,
-                    },
-                )
+            checks_to_run.append(
+                {
+                    "check": check,
+                    "check_run_id": f"{check.name}:{check.index}",
+                    "file_path": None,
+                    "severity": check.severity,
+                    "unique_id": None,
+                },
+            )
 
     return checks_to_run
 

@@ -274,10 +274,10 @@ class TestCheckDecoratorEdgeCases:
 @pytest.mark.parametrize("has_resource", [False, True])
 @pytest.mark.parametrize("wants_ctx", [False, True])
 @pytest.mark.parametrize("has_params", [False, True])
-def test_specialized_execute_covers_all_signature_shapes(
+def test_execute_covers_all_signature_shapes(
     has_resource: bool, wants_ctx: bool, has_params: bool
 ):
-    """All specialized execute() closures pass resource, ctx, and params identically."""
+    """execute() passes resource, ctx, and params for every signature shape."""
     from dbt_bouncer.check_framework.decorator import check
 
     recorded: list[tuple[object, object, str | None]] = []

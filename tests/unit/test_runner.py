@@ -1975,3 +1975,98 @@ class TestRunnerOptimizationProperties:
             )
 
         _check()
+
+
+def test_assemble_checks_to_run_keeps_config_index_order():
+    """Run entries follow config ``index`` order across resource types.
+
+    Grouping checks by resource type would emit both model checks before the
+    context-only check, which reorders every output format.
+    """
+    from dbt_bouncer.check_framework.decorator import check
+
+    @check
+    def check_model_first(model) -> None:
+        """Pass unconditionally."""
+
+    @check
+    def check_context_middle(ctx) -> None:
+        """Pass unconditionally."""
+
+    @check
+    def check_model_last(model) -> None:
+        """Pass unconditionally."""
+
+    models = [
+        SimpleNamespace(
+            model=wrap_dict(
+                {
+                    "config": {"meta": None},
+                    "fqn": ["dbt_bouncer_test_project", "model_0"],
+                    "name": "model_0",
+                    "original_file_path": "models/model_0.sql",
+                    "resource_type": "model",
+                    "unique_id": "model.dbt_bouncer_test_project.model_0",
+                },
+            ),
+            original_file_path="models/model_0.sql",
+            unique_id="model.dbt_bouncer_test_project.model_0",
+        )
+    ]
+    ctx = BouncerContext.model_construct(
+        **{
+            "bouncer_config": SimpleNamespace(
+                manifest_checks=[
+                    check_model_last(index=2),
+                    check_context_middle(index=1),
+                    check_model_first(index=0),
+                ],
+            ),
+            "catalog_nodes": [],
+            "catalog_sources": [],
+            "check_categories": ["manifest_checks"],
+            "create_pr_comment_file": False,
+            "dry_run": False,
+            "exposures": [],
+            "macros": [],
+            "manifest_obj": None,
+            "models": models,
+            "output_file": None,
+            "output_format": "json",
+            "output_only_failures": False,
+            "run_results": [],
+            "seeds": [],
+            "semantic_models": [],
+            "show_all_failures": False,
+            "snapshots": [],
+            "sources": [],
+            "tests": [],
+            "unit_tests": [],
+        }
+    )
+
+    check_run_ids = [c["check_run_id"] for c in _assemble_checks_to_run(ctx)]
+
+    assert check_run_ids == [
+        "check_model_first:0:model_0",
+        "check_context_middle:1",
+        "check_model_last:2:model_0",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("skip_checks", "expected"),
+    [
+        ("check_model_names", frozenset({"check_model_names"})),
+        (["check_model_names", "MO001"], frozenset({"check_model_names", "MO001"})),
+        ([], frozenset()),
+        (None, frozenset()),
+    ],
+)
+def test_extract_skip_checks_treats_string_as_one_name(skip_checks, expected):
+    """A bare string ``skip_checks`` names one check, not one per character."""
+    from dbt_bouncer.runner import _extract_skip_checks
+
+    meta = {"dbt-bouncer": {"skip_checks": skip_checks}}
+
+    assert _extract_skip_checks(meta) == expected
