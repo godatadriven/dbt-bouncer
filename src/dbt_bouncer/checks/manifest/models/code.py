@@ -1,7 +1,6 @@
 """Checks related to model source code content and structure."""
 
 import re
-from itertools import pairwise
 from typing import TYPE_CHECKING, Annotated
 
 from pydantic import Field
@@ -184,32 +183,31 @@ def check_model_code_does_not_contain_regexp_pattern(
 
 
 def _is_written_cross_join(join: "exp.Join", sql: str) -> bool:
-    """Whether ``sql`` spells out ``CROSS JOIN`` (or ``CROSS APPLY``) for ``join``.
+    """Whether ``sql`` spells out ``CROSS JOIN`` for ``join``.
 
     sqlglot 30.32+ also sets ``kind="CROSS"`` on a bare ``JOIN`` that has no
-    ``ON``/``USING``, so the AST alone cannot tell the two apart.
+    ``ON``/``USING``, so the AST alone cannot tell the two apart. ``CROSS APPLY``
+    does not need this, as it does not parse to ``kind="CROSS"``.
 
     Returns:
         bool: ``False`` only if the join was written without the ``CROSS`` keyword.
 
     """
-    from sqlglot import exp
     from sqlglot.tokens import Tokenizer, TokenType
 
-    starts = [
-        i.meta["start"] for i in join.this.find_all(exp.Identifier) if "start" in i.meta
-    ]
-    if not starts:
+    # Any positioned node works: a table function such as `generate_series(...)`
+    # has no `Identifier`, but the function node itself has a position.
+    starts = [node.meta["start"] for node in join.this.walk() if "start" in node.meta]
+    if not starts:  # pragma: no cover - defensive: every relation has a positioned node
         return True
 
-    # The last JOIN/APPLY before the joined relation is the one that introduced it.
+    # The last JOIN before the joined relation is the keyword that introduced it.
     tokens = [t for t in Tokenizer().tokenize(sql) if t.start < min(starts)]
-    for token, previous in pairwise(reversed(tokens)):
-        if token.token_type == TokenType.APPLY:
-            return True
-        if token.token_type == TokenType.JOIN:
-            return previous.token_type == TokenType.CROSS
-    return True
+    join_index = max(
+        (i for i, t in enumerate(tokens) if t.token_type == TokenType.JOIN), default=-1
+    )
+    # No JOIN token found: keep the pre-30.32 behaviour and trust the AST.
+    return join_index < 1 or tokens[join_index - 1].token_type == TokenType.CROSS
 
 
 def _cartesian_join_failure(

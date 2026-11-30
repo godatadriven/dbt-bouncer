@@ -248,6 +248,11 @@ class TestCheckModelDoesNotUseCartesianJoin:
                 id="constant_on_allowed",
             ),
             pytest.param(
+                "SELECT 1 FROM a CROSS JOIN generate_series(1, 3)",
+                check_passes,
+                id="explicit_cross_join_table_function_allowed",
+            ),
+            pytest.param(
                 "{# note\nSELECT a.id FROM table_a a CROSS JOIN table_b b",
                 check_passes,
                 id="fallback_regex_scan_cross_join_allowed",
@@ -311,6 +316,9 @@ class TestCheckModelDoesNotUseCartesianJoin:
         [
             pytest.param("SELECT 1 FROM a JOIN b", id="bare"),
             pytest.param("SELECT 1 FROM a /* CROSS */ JOIN b", id="comment"),
+            pytest.param(
+                "SELECT 1 FROM a JOIN generate_series(1, 3)", id="table_function"
+            ),
             pytest.param(
                 "SELECT 1 FROM a CROSS JOIN b JOIN c", id="after_explicit_cross_join"
             ),
