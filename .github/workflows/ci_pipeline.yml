@@ -121,7 +121,7 @@ jobs:
             - name: Coverage comment
               id: coverage_comment
               if: ${{ !cancelled() && matrix.operating-system == 'ubuntu-26.04' && matrix.python-version == '3.11' }}
-              uses: py-cov-action/python-coverage-comment-action@e5fb2218463c3377f3504b0c5b5646ed53da7a2f # v4.5
+              uses: py-cov-action/python-coverage-comment-action@07249dd712cd2464873eb8a59a24f97fd281e76f # v4.6
               with:
                 ACTIVITY: process_pr
                 GITHUB_TOKEN: ${{ github.token }}
@@ -167,7 +167,7 @@ jobs:
             run: mise run install
 
           - name: Install Hyperfine
-            uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2
+            uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
             with:
               tool: hyperfine@1.20
 
