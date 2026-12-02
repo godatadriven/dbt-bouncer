@@ -1634,7 +1634,7 @@ wheels = [
 
 [[package]]
 name = "pytest"
-version = "9.1.1"
+version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "colorama", marker = "sys_platform == 'win32'" },
@@ -1643,22 +1643,22 @@ dependencies = [
     { name = "pluggy" },
     { name = "pygments" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e4/47/b9efed96c114afcfa3c9d3fe98a76a1d14c74a9e266d397cf6eb64be5e01/pytest-9.1.1.tar.gz", hash = "sha256:1088fbde8f2b49d95a549a195707afa7a76a3ce9bcadc26b6d71f0ffda5fe313", size = 1636369, upload-time = "2026-06-19T10:58:32.857Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/79/42/bb4641652e58dedeac2ec51abc1f8cae4fee4ec63899a0999016229a0f2a/pytest-9.2.0.tar.gz", hash = "sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b", size = 1797555, upload-time = "2026-10-27T21:30:20.728Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/24/25/1de2678b631f5a49215c6c96fff41ba892b0a34df68d6d80292b1b48aa7f/pytest-9.1.1-py3-none-any.whl", hash = "sha256:37a86b45efb9a47a61a36449063e8e18d0cab3161329fc099eb21783169c4f0c", size = 386536, upload-time = "2026-06-19T10:58:31.347Z" },
+    { url = "https://files.pythonhosted.org/packages/51/39/1f5d8c8877a0fa327db959c19341d4be61660de1ab6b7391f9eb805bcd67/pytest-9.2.0-py3-none-any.whl", hash = "sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588", size = 411776, upload-time = "2026-10-27T21:30:19.131Z" },
 ]
 
 [[package]]
 name = "pytest-benchmark"
-version = "5.3.0"
+version = "5.3.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "py-cpuinfo2" },
     { name = "pytest" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/63/8f/83a15e40dbc34a580ee56eb56983cae5394c6e94d50cf28fe268e457be25/pytest_benchmark-5.3.0.tar.gz", hash = "sha256:358444d4e89be901ee2b6404fb043ac3d7684002ad7f3563cc153fca6339c965", size = 375410, upload-time = "2026-08-23T17:45:08.891Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/13/d1/1bc61155de46f25473a06476ad1b3a94f96d40d49cfa98f82c1184117808/pytest_benchmark-5.3.1.tar.gz", hash = "sha256:c1ee70a58f9bfb1ac955cc634247a340b0df7bcb949071cfca396f16c6fc3516", size = 385467, upload-time = "2026-11-01T03:32:10.048Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/eb/42/7e80f7cfa191e0a766d1de99b4661847415ad5db34f8209d81fd42175b59/pytest_benchmark-5.3.0-py3-none-any.whl", hash = "sha256:920ab1dfcffa718d49aa15ba144c7e357bda59216a0dc308016cc1c7236f719d", size = 48401, upload-time = "2026-08-23T17:45:07.094Z" },
+    { url = "https://files.pythonhosted.org/packages/78/75/919ac85ad3f762e45aa369d2f68d40390e316474b6bb8434aeb6e3c8bf8b/pytest_benchmark-5.3.1-py3-none-any.whl", hash = "sha256:d7732a9952b1c4a4a32277adc693739126eab37afc3a711847f53805ccadc020", size = 49142, upload-time = "2026-11-01T03:32:08.359Z" },
 ]
 
 [[package]]
@@ -2187,24 +2187,24 @@ wheels = [
 
 [[package]]
 name = "tombi"
-version = "1.8.9"
+version = "1.11.3"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d8/43/cb38cbf49dd622040a251b65d20a82940041857055dea67ff912b38a068d/tombi-1.8.9.tar.gz", hash = "sha256:4d0f923d657b14549b40e0643b1228cd4bf4ba782b6dc12d3a755daf5c6f7de9", size = 857864, upload-time = "2026-10-19T13:56:57.39Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/71/99/0b0b95273fb13a9763ca5baa8707555c90fde19794132a435df17cc8512f/tombi-1.11.3.tar.gz", hash = "sha256:1a152a6419fac17a343e18a180e3298e7bdc0b34289158a7360be7f70cf939a9", size = 942764, upload-time = "2026-11-16T22:31:26.486Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ec/e7/c0b7f6963bdbef93d7aafcbad76acbebc374288bd744b4506fbed13007dd/tombi-1.8.9-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:e057f42a19a38f341657d080a4fa351fa7411172ea13bca70d792e9601266872", size = 8663542, upload-time = "2026-10-19T13:55:58.813Z" },
-    { url = "https://files.pythonhosted.org/packages/4d/1a/3779553f8b958ffc128ee143135816f3c6f24d1c2db843a0f1e23e3011c2/tombi-1.8.9-py3-none-macosx_11_0_arm64.whl", hash = "sha256:e1bc3cac59572c6050bc9abed29e175994d58a834c72df14d8bf5fe3448d42bc", size = 8137180, upload-time = "2026-10-19T13:56:01.554Z" },
-    { url = "https://files.pythonhosted.org/packages/f2/b6/8243a57342ee5bef6754a9169f9d85884395971f093cbd23415a12ae5b1f/tombi-1.8.9-py3-none-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:74427e8f40893328508dea5ec8a1c09ab5016df9d2e94b98e592838a49c843cd", size = 8573638, upload-time = "2026-10-19T13:56:03.507Z" },
-    { url = "https://files.pythonhosted.org/packages/1d/14/ff2318efaed0fd147b5541946d8c695a15118228e33ad148c96cebc3738b/tombi-1.8.9-py3-none-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:7e0b1cf12bb7759bd10164d2fb26e7d8498bb6d64205c5cc93b9c369a71668c8", size = 9001714, upload-time = "2026-10-19T13:56:05.523Z" },
-    { url = "https://files.pythonhosted.org/packages/08/fa/7a4a93ed64fed2cfc57fc109e79032381d6a4858c1426ac5d268bf0aed66/tombi-1.8.9-py3-none-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:b53515bad99d67cd3d9f65cacf3398d141b3f634506d1887f763ce15c3154a4e", size = 9215720, upload-time = "2026-10-19T13:56:07.938Z" },
-    { url = "https://files.pythonhosted.org/packages/a6/84/1a5603a54357df1fe0d75723a3010591a5d64bad1a8d42164f1d86b487aa/tombi-1.8.9-py3-none-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:c564c799e342ae99dc91a997171cd5728e4146060fef1bbdcd1c9d182172fa34", size = 9124607, upload-time = "2026-10-19T13:56:09.983Z" },
-    { url = "https://files.pythonhosted.org/packages/ea/ad/882420cc8e1f4955a5b66d422219b91fe582a7b920a27d19ab35039d412e/tombi-1.8.9-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:dd43962159848dd1fcee5899bbbe859d7e134824eb70eb2514bb5ddd6d4cd85f", size = 8983944, upload-time = "2026-10-19T13:56:12.042Z" },
-    { url = "https://files.pythonhosted.org/packages/0d/13/07f441128dbaeb4221fc6227a2afed937099004ccbf610e3d997b604e701/tombi-1.8.9-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:72670cf64ff911adb67e5640b331ceadbc8c037b942b28bd1ef60aecf079a7b7", size = 8365023, upload-time = "2026-10-19T13:56:14.702Z" },
-    { url = "https://files.pythonhosted.org/packages/c3/e1/3b0d0c5f8bcc06943cf0386f09d1571d967148989883eea131e683b12d3b/tombi-1.8.9-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:627727c25a14f37db585ecbd610dd18741c6eed6212926306e89b9e667d49886", size = 8399324, upload-time = "2026-10-19T13:56:16.548Z" },
-    { url = "https://files.pythonhosted.org/packages/40/42/81d800e5429dbc52f26ec4841feac6c282606c781d7d25509cbb4f47cedb/tombi-1.8.9-py3-none-musllinux_1_2_armv7l.whl", hash = "sha256:478c524c9be0ce842ef49264b59710b9abe6572ee8cc2ae9b174547aeb22fb21", size = 8589567, upload-time = "2026-10-19T13:56:18.624Z" },
-    { url = "https://files.pythonhosted.org/packages/5b/9d/1a0a1697545da9ad24facf55119d35721e6e78edb104ce7a48e5cfbc26d9/tombi-1.8.9-py3-none-musllinux_1_2_i686.whl", hash = "sha256:b65bbc23f53d998069dc150ffca963230b9230b6ded41f72e06aae2660cd53de", size = 8827200, upload-time = "2026-10-19T13:56:20.656Z" },
-    { url = "https://files.pythonhosted.org/packages/d7/c8/f6462b381ec346bdee5e54074000845f39b9e61249d4a9ee7c94a544c6fb/tombi-1.8.9-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:c24d6cf05ae076c0cd81efad273410328f2767789013dd12888edff6ac665f68", size = 9076874, upload-time = "2026-10-19T13:56:22.978Z" },
-    { url = "https://files.pythonhosted.org/packages/c9/7e/e250ccc78fbef5ce1985d3e0001f3d589673c574217b5db91fb5ffaba56b/tombi-1.8.9-py3-none-win32.whl", hash = "sha256:7c5da9c8185a1b8198b33be959fbe1cbc3a3ee4998adb82071f2c720ae94ba10", size = 8438842, upload-time = "2026-10-19T13:56:24.931Z" },
-    { url = "https://files.pythonhosted.org/packages/e1/e5/8835d3b230f4658258c9082f3412ecf2b22188394cb6591557a137368cf7/tombi-1.8.9-py3-none-win_amd64.whl", hash = "sha256:d8aedb60288f38f8fce4396adc6dd1c8776e8d054f301da8ce3136a35e6467d5", size = 9802705, upload-time = "2026-10-19T13:56:26.903Z" },
+    { url = "https://files.pythonhosted.org/packages/62/20/bda7f0c5695fefff4a3ff64da1cf145193bfac5de90073e243aca3edf2df/tombi-1.11.3-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:5293db1eb65befcdfe744e880e450d3d3823e64d6df3cef142c12721054eb237", size = 9337975, upload-time = "2026-11-16T22:30:10.92Z" },
+    { url = "https://files.pythonhosted.org/packages/44/a0/b854db47926d3d6206ee01723a56e16e4da3cf46000fa397b02c1112eab5/tombi-1.11.3-py3-none-macosx_11_0_arm64.whl", hash = "sha256:037c5e6db5864b9dbe03be5469a40c49a5517dfe65220b05ac6d41ee0720c85b", size = 8820272, upload-time = "2026-11-16T22:30:13.603Z" },
+    { url = "https://files.pythonhosted.org/packages/45/3c/bf6a2980f94411720c93cadf605657992980709a18668f5274760b9fb8e5/tombi-1.11.3-py3-none-manylinux2014_armv7l.manylinux_2_17_armv7l.whl", hash = "sha256:e0fc356f9a7ab6d02648cd5156888bfdae3c1828398ab89e1b26ffab84486cc2", size = 9281211, upload-time = "2026-11-16T22:30:16.878Z" },
+    { url = "https://files.pythonhosted.org/packages/80/bc/613e99736ac5ab30632c64e3f8143706e6d3dec2383136dfe6af8eb9e96f/tombi-1.11.3-py3-none-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:a84c7d8783fab5a90774992d8114f87f9d65049bd705248e9acbde2fbc73a104", size = 9740826, upload-time = "2026-11-16T22:30:19.458Z" },
+    { url = "https://files.pythonhosted.org/packages/9c/30/2a21b5688547a27a2d81701b7b07be5765096c3fd1430f02c11a132caf15/tombi-1.11.3-py3-none-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl", hash = "sha256:5edc53a2385efdaa6ee77299fce30c3a5f9c9f6b5472e4dd43fef054e8903854", size = 10011225, upload-time = "2026-11-16T22:30:21.846Z" },
+    { url = "https://files.pythonhosted.org/packages/62/c1/d1c7202146a0c2b33764eb4dc576f2f7a4035c5f81a9615ed4e03ff8cb74/tombi-1.11.3-py3-none-manylinux2014_s390x.manylinux_2_17_s390x.whl", hash = "sha256:2da7ec5f984131c6f7767d1e8377cab95a8d6f45691d5c64de644594f61eae78", size = 9902019, upload-time = "2026-11-16T22:30:24.321Z" },
+    { url = "https://files.pythonhosted.org/packages/43/5b/8855f62901db74efef84250bd7059c0c8a14171c9676821465320fea8b7f/tombi-1.11.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:8e9776f7c6ac9b1dcd44a3fd1db88f560d7c1a0bf19a6f33c19fe447e8eb8803", size = 9673654, upload-time = "2026-11-16T22:30:27.196Z" },
+    { url = "https://files.pythonhosted.org/packages/fc/c2/34c9490a7f7ecb328a5ea1be7cf5561afc3d72780a66d56036bdaab1423a/tombi-1.11.3-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:40b728094d743e237667054c8ea799fc66e89792150e7e03e6e904918702e763", size = 9072139, upload-time = "2026-11-16T22:30:29.639Z" },
+    { url = "https://files.pythonhosted.org/packages/78/2c/be8e87a9e486afe087ab9bd2d195ba2546c7090a41d501a53527da866b88/tombi-1.11.3-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:ed3c206e0c9ac71dca2ed11a70a27d1880d2d7dc48fa9970cb051237e527b00d", size = 9098167, upload-time = "2026-11-16T22:30:32.058Z" },
+    { url = "https://files.pythonhosted.org/packages/35/91/23cffb949f41d891a26b12c7d61a1ff11012e06b980644c838472de46a4d/tombi-1.11.3-py3-none-musllinux_1_2_armv7l.whl", hash = "sha256:90be84def3871cb93f995d2e09596454992557dfaa0f5c7537293c0212ad4cc5", size = 9286633, upload-time = "2026-11-16T22:30:34.474Z" },
+    { url = "https://files.pythonhosted.org/packages/2c/27/058998a71959148c2fd52c90b9432ea07dfeb7da14851ff105587a538573/tombi-1.11.3-py3-none-musllinux_1_2_i686.whl", hash = "sha256:1e8311e202b8f36fa8c70b582e5df5ffb1ae048163d0364d458814247a0ca452", size = 9580812, upload-time = "2026-11-16T22:30:36.754Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/cb/dc02fa74192521ace4ae2470ce1baee4a6a1cae60120e24196ed7c72dc1f/tombi-1.11.3-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:8b5c73dee57237ad4e934544960bafd68de5a747c224082ba6d090de322e8532", size = 9779265, upload-time = "2026-11-16T22:30:39.256Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/0c/e597da4c4e7908f39fb50b57e82b5bf1953b71ff473085797d66d9d455a0/tombi-1.11.3-py3-none-win32.whl", hash = "sha256:cd00900685590173f9876cc866d1d5648687766167430ab38bcf06eb5de69ab8", size = 9167639, upload-time = "2026-11-16T22:30:41.828Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/5c/5a4eb9ef28b8c661e26914eea4bd4fd15983239c56702d7aa515a3fe2f17/tombi-1.11.3-py3-none-win_amd64.whl", hash = "sha256:6056c70062885220021fc60843a4663b57c8826dc4b9f97d9ad360aa4ef18a8e", size = 10596956, upload-time = "2026-11-16T22:30:44.328Z" },
 ]
 
 [[package]]
@@ -2318,17 +2318,18 @@ wheels = [
 
 [[package]]
 name = "typer"
-version = "0.27.1"
+version = "0.29.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
     { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "pydantic" },
     { name = "rich" },
     { name = "shellingham" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ae/40/4a3db7990d1f62a53182aa96eaef57aeb2886a27f90a195bc66713565d31/typer-0.27.1.tar.gz", hash = "sha256:a79bef8469a79c45498e7b814ecf8d603cc7644e9acbd9e19cac0334240b18df", size = 203994, upload-time = "2026-08-03T14:41:03.438Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6c/aa/0de7986aa1fa856adb961c67345189b97d13f6e250b34ba68884df865f07/typer-0.29.1.tar.gz", hash = "sha256:ab6eb3880bf67ce96147734717f9ec333c06f66e361f3ea947d0be43da39f242", size = 205843, upload-time = "2026-11-11T09:18:39.782Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/43/89/9518bc0c3929bee36b3a4a8e3daddd6e03f92f9961c66d4983b837160543/typer-0.27.1-py3-none-any.whl", hash = "sha256:53150287edd11baeb4e4722c8e394fcdf8181c0ae89485cba8d25c778d5edd56", size = 122874, upload-time = "2026-08-03T14:41:04.391Z" },
+    { url = "https://files.pythonhosted.org/packages/05/ff/51969745f31cea6bcd12151e668febcf979656316e67a7755942267c1273/typer-0.29.1-py3-none-any.whl", hash = "sha256:00dbc549c13428bec1be55fe1f4d0fb8c6637a310e4f178ef14abe9534ee7b58", size = 121064, upload-time = "2026-11-11T09:18:38.671Z" },
 ]
 
 [[package]]
