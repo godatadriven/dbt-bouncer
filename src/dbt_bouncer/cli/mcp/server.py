@@ -73,10 +73,9 @@ def explain_check(check: str) -> dict[str, Any]:
     # Delegate to the `explain` subcommand's payload builder (#1070) so both
     # surfaces describe a check identically.
     from dbt_bouncer.cli.explain.utils import build_explain_payload
-    from dbt_bouncer.utils import get_check_registry
+    from dbt_bouncer.utils import lookup_check_class
 
-    registry = get_check_registry()
-    check_class = registry.get(check)
+    check_class = lookup_check_class(check)
     if check_class is None:
         return {
             "error": f"Unknown check name or rule code '{check}'. Use the list_checks tool to see all checks."
