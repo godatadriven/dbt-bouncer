@@ -23,6 +23,8 @@ from dbt_bouncer.exceptions import DbtBouncerConfigError
 from dbt_bouncer.types import MetaConfig, MissingMetaKeys, RequiredMetaKey
 
 if TYPE_CHECKING:
+    from jsonschema.exceptions import ValidationError
+    from jsonschema.protocols import Validator
     from semver import Version
 
     from dbt_bouncer.check_framework.base import BaseCheck
@@ -178,6 +180,80 @@ def find_meta_keys_criteria_failure(
     if criteria == Criteria.ONE and len(satisfied) != 1:
         return f"must have exactly one of the required keys in the `{config_label}` config: {required_keys}"
     return None
+
+
+@lru_cache(maxsize=32)
+def _meta_schema_validator(schema_json: bytes) -> "Validator":
+    """Build (once per distinct schema) the validator for ``find_meta_schema_failure``.
+
+    Returns:
+        Validator: A validator for the schema, with ``format`` asserted.
+
+    """
+    import orjson
+    from jsonschema import Draft202012Validator, FormatChecker, validators
+
+    schema = orjson.loads(schema_json)
+    validator_cls = validators.validator_for(schema, default=Draft202012Validator)
+    return validator_cls(schema, format_checker=FormatChecker())
+
+
+def find_meta_schema_failure(
+    meta_config: MetaConfig, schema: dict[str, Any]
+) -> str | None:
+    """Validate a ``meta`` mapping against a JSON Schema.
+
+    ``format`` is asserted, not only annotated, so ``format: date`` rejects
+    ``2026-02-30``. Formats that need an optional package (e.g. ``date-time``,
+    ``uri``) pass when that package is not installed.
+
+    Args:
+        meta_config: The resource's ``meta``. ``None`` is treated as ``{}``.
+            The ``dbt-bouncer`` key (dbt-bouncer's own config, such as
+            ``skip_checks``) is left out, so a closed schema need not list it.
+        schema: The JSON Schema, already validated by ``JsonSchema``.
+
+    Returns:
+        str | None: A failure-message fragment (without the resource name)
+            listing every error sorted by path, or None when ``meta`` matches.
+
+    """
+    import orjson
+
+    validator = _meta_schema_validator(
+        orjson.dumps(schema, option=orjson.OPT_NON_STR_KEYS | orjson.OPT_SORT_KEYS)
+    )
+    errors = sorted(
+        validator.iter_errors(
+            {k: v for k, v in (meta_config or {}).items() if k != "dbt-bouncer"}
+        ),
+        # Compare array indexes as numbers, so `[2]` sorts before `[10]`.
+        key=lambda e: [
+            (0, p, "") if isinstance(p, int) else (1, 0, str(p))
+            for p in e.absolute_path
+        ],
+    )
+    if not errors:
+        return None
+    return "does not match the `meta` schema: " + "; ".join(
+        _describe_schema_error(e) for e in errors
+    )
+
+
+def _describe_schema_error(error: "ValidationError") -> str:
+    """Describe one schema error, adding the closest branch for ``anyOf``/``oneOf``.
+
+    Returns:
+        str: ``<json path>: <message>``, plus ``(best match: ...)`` when the
+            error has sub-errors.
+
+    """
+    from jsonschema.exceptions import best_match
+
+    message = f"{error.json_path}: {error.message}"
+    if error.context and (best := best_match(error.context)):
+        message += f" (best match: {best.message})"
+    return message
 
 
 def find_missing_meta_keys(

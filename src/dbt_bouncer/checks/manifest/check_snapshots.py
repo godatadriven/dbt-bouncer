@@ -5,10 +5,11 @@ from pydantic import Field
 from dbt_bouncer.check_framework.decorator import check, fail
 from dbt_bouncer.check_framework.exceptions import NestedDict
 from dbt_bouncer.enums import Criteria
-from dbt_bouncer.types import RegexPattern
+from dbt_bouncer.types import JsonSchema, RegexPattern
 from dbt_bouncer.utils import (
     compile_pattern,
     find_meta_keys_criteria_failure,
+    find_meta_schema_failure,
     get_clean_model_name,
     is_description_populated,
 )
@@ -176,6 +177,49 @@ def check_snapshot_has_unique_key(snapshot):
         fail(
             f"`{get_clean_model_name(snapshot.unique_id)}` does not have a `unique_key` configured."
         )
+
+
+@check(code="SN007")
+def check_snapshot_meta_matches_schema(snapshot, *, json_schema: JsonSchema):
+    """The `meta` config for snapshots must match the specified JSON Schema.
+
+    !!! info "Rationale"
+
+        `check_snapshot_has_meta_keys` makes sure that keys exist, but not what their values look like. A JSON Schema also checks the values, so that an owner, a maturity level or a review date has the same form in every snapshot, and tools that read `meta` can rely on it.
+
+    Parameters:
+        json_schema (JsonSchema): A JSON Schema that the `meta` config must match. `meta` is always an object, so `type: object` is not needed. The `dbt-bouncer` key (used for `skip_checks`) is left out before the check runs. The draft is Draft 2020-12, unless the schema's `$schema` keyword names another one. Use `required` to require keys. `format` is asserted: `date`, `ipv4` and `uuid` work without extra packages, `email` only checks for an `@` (use `pattern` for more), and formats such as `date-time` and `uri` pass unless `jsonschema`'s optional format packages are installed. Only local `$ref` values, such as `#/$defs/owner`, are supported, and not inside a subschema that has its own `$id`.
+
+    Receives:
+        snapshot (SnapshotNode): The SnapshotNode object to check.
+
+    Other Parameters:
+        description (str | None): Description of what the check does and why it is implemented.
+        exclude (str | list[str] | None): Regex pattern(s) to match the snapshot path. Snapshot paths that match any pattern will not be checked.
+        include (str | list[str] | None): Regex pattern(s) to match the snapshot path. Only snapshot paths that match any pattern will be checked.
+        severity (Literal["error", "warn"] | None): Severity level of the check. Default: `error`.
+
+    Example(s):
+        ```yaml
+        manifest_checks:
+            - name: check_snapshot_meta_matches_schema
+              json_schema:
+                properties:
+                  maturity:
+                    enum:
+                      - high
+                      - medium
+                      - low
+                  owner:
+                    type: string
+                required:
+                  - owner
+        ```
+
+    """
+    failure = find_meta_schema_failure(snapshot.meta, json_schema)
+    if failure:
+        fail(f"`{get_clean_model_name(snapshot.unique_id)}` {failure}")
 
 
 @check(code="SN005")

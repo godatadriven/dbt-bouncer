@@ -3,10 +3,11 @@
 from dbt_bouncer.check_framework.decorator import check, fail
 from dbt_bouncer.check_framework.exceptions import NestedDict
 from dbt_bouncer.enums import Criteria
-from dbt_bouncer.types import RegexPattern
+from dbt_bouncer.types import JsonSchema, RegexPattern
 from dbt_bouncer.utils import (
     compile_pattern,
     find_meta_keys_criteria_failure,
+    find_meta_schema_failure,
     find_missing_meta_keys,
 )
 
@@ -107,6 +108,49 @@ def check_source_has_meta_keys(
     failure = find_meta_keys_criteria_failure(source.meta, keys.model_dump(), criteria)
     if failure:
         fail(f"`{display}` {failure}")
+
+
+@check(code="SO018")
+def check_source_meta_matches_schema(source, *, json_schema: JsonSchema):
+    """The `meta` config for sources must match the specified JSON Schema.
+
+    !!! info "Rationale"
+
+        `check_source_has_meta_keys` makes sure that keys exist, but not what their values look like. A JSON Schema also checks the values, so that an owner, a maturity level or a review date has the same form in every source, and tools that read `meta` can rely on it.
+
+    Parameters:
+        json_schema (JsonSchema): A JSON Schema that the `meta` config must match. `meta` is always an object, so `type: object` is not needed. The `dbt-bouncer` key (used for `skip_checks`) is left out before the check runs. The draft is Draft 2020-12, unless the schema's `$schema` keyword names another one. Use `required` to require keys. `format` is asserted: `date`, `ipv4` and `uuid` work without extra packages, `email` only checks for an `@` (use `pattern` for more), and formats such as `date-time` and `uri` pass unless `jsonschema`'s optional format packages are installed. Only local `$ref` values, such as `#/$defs/owner`, are supported, and not inside a subschema that has its own `$id`.
+
+    Receives:
+        source (SourceNode): The SourceNode object to check.
+
+    Other Parameters:
+        description (str | None): Description of what the check does and why it is implemented.
+        exclude (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Source paths that match any pattern will not be checked.
+        include (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Only source paths that match any pattern will be checked.
+        severity (Literal["error", "warn"] | None): Severity level of the check. Default: `error`.
+
+    Example(s):
+        ```yaml
+        manifest_checks:
+            - name: check_source_meta_matches_schema
+              json_schema:
+                properties:
+                  maturity:
+                    enum:
+                      - high
+                      - medium
+                      - low
+                  owner:
+                    type: string
+                required:
+                  - owner
+        ```
+
+    """
+    failure = find_meta_schema_failure(source.meta, json_schema)
+    if failure:
+        fail(f"`{source.source_name}.{source.name}` {failure}")
 
 
 @check(code="SO013")

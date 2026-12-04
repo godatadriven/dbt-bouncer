@@ -29,11 +29,15 @@ dependencies = [
   "jellyfish (>=1,<2)",
   "jinja2-simple-tags (<1)",
   "jinja2 (>=3,<4)",
+  # Validates `meta` against a user-supplied JSON Schema (`check_*_meta_matches_schema`).
+  "jsonschema (>=4.18,<5)",
   "junitparser (>=2,<6)",
   "orjson (>=3,<4)",
   "packaging (<27)",
   "pydantic (>=2,<3)",
   "pyyaml (<7)",
+  # Resolves local `$ref`s when a `json_schema` parameter is loaded. Also a `jsonschema` dependency.
+  "referencing (>=0.28.4,<1)",
   "rich (>=13,<16)",  # Typer also pulls in rich as a dependency, relying on that would be an implicit transitive dependency.
   "semver (<4)",
   "sqlglot (>=25,<31)",

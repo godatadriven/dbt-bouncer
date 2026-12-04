@@ -35,18 +35,18 @@ dbt-bouncer list --group manifest_checks
 | Prefix | Group | Config category | Checks |
 | --- | --- | --- | --- |
 | `CA` | Catalog | `catalog_checks` | 11 |
-| `EX` | Exposures | `manifest_checks` | 6 |
+| `EX` | Exposures | `manifest_checks` | 7 |
 | `IS` | Information schema | `info_schema_checks` | 9 |
 | `LI` | Lineage | `manifest_checks` | 4 |
-| `MA` | Macros | `manifest_checks` | 10 |
+| `MA` | Macros | `manifest_checks` | 11 |
 | `ME` | Metadata | `manifest_checks` | 1 |
-| `MO` | Models | `manifest_checks` | 59 |
+| `MO` | Models | `manifest_checks` | 60 |
 | `RR` | Run results | `run_results_checks` | 2 |
-| `SE` | Seeds | `manifest_checks` | 6 |
+| `SE` | Seeds | `manifest_checks` | 7 |
 | `SM` | Semantic models | `manifest_checks` | 1 |
-| `SN` | Snapshots | `manifest_checks` | 6 |
-| `SO` | Sources | `manifest_checks` | 17 |
-| `TE` | Tests | `manifest_checks` | 3 |
+| `SN` | Snapshots | `manifest_checks` | 7 |
+| `SO` | Sources | `manifest_checks` | 18 |
+| `TE` | Tests | `manifest_checks` | 4 |
 | `UT` | Unit tests | `manifest_checks` | 3 |
 
 ## Catalog (`CA`)
@@ -75,6 +75,7 @@ dbt-bouncer list --group manifest_checks
 | `EX004` | `check_exposure_description_populated` | Exposures must have a populated description. |
 | `EX005` | `check_exposure_has_meta_keys` | The `meta` config for exposures must have the specified keys. |
 | `EX006` | `check_exposure_has_owner` | Exposures must have owner information populated. |
+| `EX007` | `check_exposure_meta_matches_schema` | The `meta` config for exposures must match the specified JSON Schema. |
 
 ## Information schema (`IS`)
 
@@ -113,6 +114,7 @@ dbt-bouncer list --group manifest_checks
 | `MA008` | `check_macro_name_matches_file_name` | Macros names must be the same as the file they are contained in. |
 | `MA009` | `check_macro_names` | Macros must have a name that matches the supplied regex. |
 | `MA010` | `check_macro_property_file_location` | Macro properties files must follow the guidance provided by dbt [here](https://docs.getdbt.com/best-practices/how-we-structure/5-the-rest-of-the-project#how-we-use-the-other-folders). |
+| `MA011` | `check_macro_meta_matches_schema` | The `meta` config for macros must match the specified JSON Schema. |
 
 ## Metadata (`ME`)
 
@@ -183,6 +185,7 @@ dbt-bouncer list --group manifest_checks
 | `MO057` | `check_model_column_names` | Columns declared in a model's properties file must have a name that matches the supplied regex. |
 | `MO058` | `check_model_alias` | Models must have an explicit alias and/or an alias that matches the supplied regex. |
 | `MO059` | `check_model_has_group` | Models must be assigned to a group. |
+| `MO060` | `check_model_meta_matches_schema` | The `meta` config for models must match the specified JSON Schema. |
 
 ## Run results (`RR`)
 
@@ -201,6 +204,7 @@ dbt-bouncer list --group manifest_checks
 | `SE004` | `check_seed_has_meta_keys` | The `meta` config for seeds must have the specified keys. |
 | `SE005` | `check_seed_has_unit_tests` | Seeds must have more than the specified number of unit tests. |
 | `SE006` | `check_seed_names` | Seed must have a name that matches the supplied regex. |
+| `SE007` | `check_seed_meta_matches_schema` | The `meta` config for seeds must match the specified JSON Schema. |
 
 ## Semantic models (`SM`)
 
@@ -218,6 +222,7 @@ dbt-bouncer list --group manifest_checks
 | `SN004` | `check_snapshot_has_unique_key` | Snapshots must have a `unique_key` configured. |
 | `SN005` | `check_snapshot_names` | Snapshots must have a name that matches the supplied regex. |
 | `SN006` | `check_snapshot_strategy` | Snapshots must use an allowed strategy and have the required strategy-specific configuration. |
+| `SN007` | `check_snapshot_meta_matches_schema` | The `meta` config for snapshots must match the specified JSON Schema. |
 
 ## Sources (`SO`)
 
@@ -240,6 +245,7 @@ dbt-bouncer list --group manifest_checks
 | `SO015` | `check_source_has_tags` | Sources must have the specified tags. |
 | `SO016` | `check_source_has_tests` | Sources must have a minimum number of tests. |
 | `SO017` | `check_source_top_level_description_populated` | Sources must have a populated description on the top-level `sources:` entry. |
+| `SO018` | `check_source_meta_matches_schema` | The `meta` config for sources must match the specified JSON Schema. |
 
 ## Tests (`TE`)
 
@@ -248,6 +254,7 @@ dbt-bouncer list --group manifest_checks
 | `TE001` | `check_test_has_meta_keys` | The `meta` config for data tests must have the specified keys. |
 | `TE002` | `check_test_has_tags` | Data tests must have the specified tags. |
 | `TE003` | `check_test_has_where_config` | Data tests must have a `where` config set. |
+| `TE004` | `check_test_meta_matches_schema` | The `meta` config for data tests must match the specified JSON Schema. |
 
 ## Unit tests (`UT`)
 

@@ -1984,6 +1984,134 @@
       "title": "CheckExposureHasOwner",
       "type": "object"
     },
+    "CheckExposureMetaMatchesSchema": {
+      "additionalProperties": false,
+      "description": "The `meta` config for exposures must match the specified JSON Schema.\n\n!!! info \"Rationale\"\n\n    `check_exposure_has_meta_keys` makes sure that keys exist, but not what their values look like. A JSON Schema also checks the values, so that an owner, a maturity level or a review date has the same form in every exposure, and tools that read `meta` can rely on it.\n\nParameters:\n    json_schema (JsonSchema): A JSON Schema that the `meta` config must match. `meta` is always an object, so `type: object` is not needed. The `dbt-bouncer` key (used for `skip_checks`) is left out before the check runs. The draft is Draft 2020-12, unless the schema's `$schema` keyword names another one. Use `required` to require keys. `format` is asserted: `date`, `ipv4` and `uuid` work without extra packages, `email` only checks for an `@` (use `pattern` for more), and formats such as `date-time` and `uri` pass unless `jsonschema`'s optional format packages are installed. Only local `$ref` values, such as `#/$defs/owner`, are supported, and not inside a subschema that has its own `$id`.\n\nReceives:\n    exposure (ExposureNode): The ExposureNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the exposure path (i.e the .yml file where the exposure is configured). Exposure paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the exposure path (i.e the .yml file where the exposure is configured). Only exposure paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_exposure_meta_matches_schema\n          json_schema:\n            properties:\n              maturity:\n                enum:\n                  - high\n                  - medium\n                  - low\n              owner:\n                type: string\n            required:\n              - owner\n    ```",
+      "properties": {
+        "code": {
+          "const": "EX007",
+          "default": "EX007",
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what the check does and why it is implemented.",
+          "title": "Description"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to exclude. A list matches if any pattern matches.",
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to include. A list matches if any pattern matches.",
+          "title": "Include"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelLanguage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models written in the specified language."
+        },
+        "materialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Materialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models with the specified materialization."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dbt-style node selector limiting which resources the check runs against (e.g. 'tag:finance', '+orders', 'stg_*,tag:critical').",
+          "title": "Selector"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckSeverity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "error",
+          "description": "Severity of the check, one of 'error' or 'warn'."
+        },
+        "name": {
+          "const": "check_exposure_meta_matches_schema",
+          "default": "check_exposure_meta_matches_schema",
+          "title": "Name",
+          "type": "string"
+        },
+        "json_schema": {
+          "additionalProperties": true,
+          "title": "Json Schema",
+          "type": "object"
+        }
+      },
+      "required": [
+        "json_schema"
+      ],
+      "title": "CheckExposureMetaMatchesSchema",
+      "type": "object"
+    },
     "CheckInfoSchemaQuery": {
       "additionalProperties": false,
       "description": "A SQL query against the dbt Information Schema must return no rows.\n\n!!! info \"Rationale\"\n\n    Some project rules are easiest to express as a query, for example \"no model joins more than three sources\" or \"every metric has a label\". dbt 2.0 stores project metadata as tables in the dbt Information Schema, so a rule becomes a SELECT that returns the offending rows. This check runs such a query and fails when it returns any rows, with the same severity, selection and reporting as every other dbt-bouncer check. Queries written for dbt's own `dbt check` command can be reused by replacing `{{ info_schema('<table>') }}` with the table name, e.g. `dbt.models`.\n\n!!! note\n\n    This check requires the dbt Information Schema (dbt 2.0+, `--generate-info-schema`). Tables are named `<schema>.<table>` as in the Parquet file names, e.g. `dbt.models`, `dbt.column_lineage`, `dbt_rt.run_results`. See the [dbt Information Schema reference](https://docs.getdbt.com/reference/info-schema) for the available tables. The query runs in an in-memory DuckDB database with file access disabled.\n\nParameters:\n    sql (str): A single DuckDB SELECT statement. Each row returned is a failure.\n\nReceives:\n    info_schema (InfoSchema): The dbt Information Schema tables.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    info_schema_checks:\n        - name: check_info_schema_query\n          description: Public models must have a description.\n          sql: |\n              SELECT unique_id\n              FROM dbt.models\n              WHERE access = 'public'\n                AND coalesce(description, '') = ''\n    ```",
@@ -3527,6 +3655,134 @@
         }
       },
       "title": "CheckMacroMaxNumberOfLines",
+      "type": "object"
+    },
+    "CheckMacroMetaMatchesSchema": {
+      "additionalProperties": false,
+      "description": "The `meta` config for macros must match the specified JSON Schema.\n\n!!! info \"Rationale\"\n\n    `check_macro_has_meta_keys` makes sure that keys exist, but not what their values look like. A JSON Schema also checks the values, so that an owner, a maturity level or a review date has the same form in every macro, and tools that read `meta` can rely on it.\n\nParameters:\n    json_schema (JsonSchema): A JSON Schema that the `meta` config must match. `meta` is always an object, so `type: object` is not needed. The `dbt-bouncer` key (used for `skip_checks`) is left out before the check runs. The draft is Draft 2020-12, unless the schema's `$schema` keyword names another one. Use `required` to require keys. `format` is asserted: `date`, `ipv4` and `uuid` work without extra packages, `email` only checks for an `@` (use `pattern` for more), and formats such as `date-time` and `uri` pass unless `jsonschema`'s optional format packages are installed. Only local `$ref` values, such as `#/$defs/owner`, are supported, and not inside a subschema that has its own `$id`.\n\nReceives:\n    macro (Macros): The Macros object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the macro path. Macro paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the macro path. Only macro paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_macro_meta_matches_schema\n          json_schema:\n            properties:\n              maturity:\n                enum:\n                  - high\n                  - medium\n                  - low\n              owner:\n                type: string\n            required:\n              - owner\n    ```",
+      "properties": {
+        "code": {
+          "const": "MA011",
+          "default": "MA011",
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what the check does and why it is implemented.",
+          "title": "Description"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to exclude. A list matches if any pattern matches.",
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to include. A list matches if any pattern matches.",
+          "title": "Include"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelLanguage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models written in the specified language."
+        },
+        "materialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Materialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models with the specified materialization."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dbt-style node selector limiting which resources the check runs against (e.g. 'tag:finance', '+orders', 'stg_*,tag:critical').",
+          "title": "Selector"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckSeverity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "error",
+          "description": "Severity of the check, one of 'error' or 'warn'."
+        },
+        "name": {
+          "const": "check_macro_meta_matches_schema",
+          "default": "check_macro_meta_matches_schema",
+          "title": "Name",
+          "type": "string"
+        },
+        "json_schema": {
+          "additionalProperties": true,
+          "title": "Json Schema",
+          "type": "object"
+        }
+      },
+      "required": [
+        "json_schema"
+      ],
+      "title": "CheckMacroMetaMatchesSchema",
       "type": "object"
     },
     "CheckMacroNameMatchesFileName": {
@@ -10997,6 +11253,134 @@
       "title": "CheckModelMaxUpstreamDependencies",
       "type": "object"
     },
+    "CheckModelMetaMatchesSchema": {
+      "additionalProperties": false,
+      "description": "The `meta` config for models must match the specified JSON Schema.\n\n!!! info \"Rationale\"\n\n    `check_model_has_meta_keys` makes sure that keys exist, but not what their values look like. A JSON Schema also checks the values, so that an owner, a maturity level or a review date has the same form in every model, and tools that read `meta` can rely on it.\n\nParameters:\n    json_schema (JsonSchema): A JSON Schema that the `meta` config must match. `meta` is always an object, so `type: object` is not needed. The `dbt-bouncer` key (used for `skip_checks`) is left out before the check runs. The draft is Draft 2020-12, unless the schema's `$schema` keyword names another one. Use `required` to require keys. `format` is asserted: `date`, `ipv4` and `uuid` work without extra packages, `email` only checks for an `@` (use `pattern` for more), and formats such as `date-time` and `uri` pass unless `jsonschema`'s optional format packages are installed. Only local `$ref` values, such as `#/$defs/owner`, are supported, and not inside a subschema that has its own `$id`.\n\nReceives:\n    model (ModelNode): The ModelNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the model path. Model paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the model path. Only model paths that match any pattern will be checked.\n    language (Literal[\"python\", \"sql\"] | None): Limit check to models written in the specified language.\n    materialization (Literal[\"dynamic_table\", \"ephemeral\", \"incremental\", \"materialized_view\", \"table\", \"view\"] | None): Limit check to models with the specified materialization.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_model_meta_matches_schema\n          json_schema:\n            properties:\n              maturity:\n                enum:\n                  - high\n                  - medium\n                  - low\n              owner:\n                type: string\n            required:\n              - owner\n    ```",
+      "properties": {
+        "code": {
+          "const": "MO060",
+          "default": "MO060",
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what the check does and why it is implemented.",
+          "title": "Description"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to exclude. A list matches if any pattern matches.",
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to include. A list matches if any pattern matches.",
+          "title": "Include"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelLanguage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models written in the specified language."
+        },
+        "materialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Materialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models with the specified materialization."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dbt-style node selector limiting which resources the check runs against (e.g. 'tag:finance', '+orders', 'stg_*,tag:critical').",
+          "title": "Selector"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckSeverity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "error",
+          "description": "Severity of the check, one of 'error' or 'warn'."
+        },
+        "name": {
+          "const": "check_model_meta_matches_schema",
+          "default": "check_model_meta_matches_schema",
+          "title": "Name",
+          "type": "string"
+        },
+        "json_schema": {
+          "additionalProperties": true,
+          "title": "Json Schema",
+          "type": "object"
+        }
+      },
+      "required": [
+        "json_schema"
+      ],
+      "title": "CheckModelMetaMatchesSchema",
+      "type": "object"
+    },
     "CheckModelMinDownstreamModels": {
       "additionalProperties": false,
       "description": "Models must be referenced by at least the specified number of downstream models.\n\n!!! info \"Rationale\"\n\n    A model that nothing downstream references is dead weight: it still has to be built, tested, and understood on every run, but nothing consumes its output. Dead models usually accumulate after a mart is retired or a refactor leaves an intermediate model stranded. Flagging them prompts the team to either wire the model back into the lineage graph or delete it.\n\n    Downstream **models** and **snapshots** both count as consumers, since both build on top of the model. Tests and unit tests do not, as they do not make a model useful to anyone. The final layer of a project legitimately has no downstream models, so pair this check with `include`/`exclude` to scope it to the layers where a consumer is expected. To assert that final-layer models are consumed by something outside dbt, use `check_model_has_exposure` instead.\n\nParameters:\n    min_number_of_models (int): Minimum number of models and snapshots that must reference the model. Must be greater than 0.\n\nReceives:\n    model (ModelNode): The ModelNode object to check.\n    models (list[ModelNode]): List of ModelNode objects parsed from `manifest.json`.\n    snapshots (list[SnapshotNode]): List of SnapshotNode objects parsed from `manifest.json`.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the model path. Model paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the model path. Only model paths that match any pattern will be checked.\n    language (Literal[\"python\", \"sql\"] | None): Limit check to models written in the specified language.\n    materialization (Literal[\"dynamic_table\", \"ephemeral\", \"incremental\", \"materialized_view\", \"table\", \"view\"] | None): Limit check to models with the specified materialization.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_model_min_downstream_models\n          exclude: ^models/marts\n    ```\n    ```yaml\n    manifest_checks:\n        - name: check_model_min_downstream_models\n          include: ^models/staging\n          min_number_of_models: 2\n    ```",
@@ -13692,6 +14076,134 @@
       "title": "CheckSeedMaxRowCount",
       "type": "object"
     },
+    "CheckSeedMetaMatchesSchema": {
+      "additionalProperties": false,
+      "description": "The `meta` config for seeds must match the specified JSON Schema.\n\n!!! info \"Rationale\"\n\n    `check_seed_has_meta_keys` makes sure that keys exist, but not what their values look like. A JSON Schema also checks the values, so that an owner, a maturity level or a review date has the same form in every seed, and tools that read `meta` can rely on it.\n\nParameters:\n    json_schema (JsonSchema): A JSON Schema that the `meta` config must match. `meta` is always an object, so `type: object` is not needed. The `dbt-bouncer` key (used for `skip_checks`) is left out before the check runs. The draft is Draft 2020-12, unless the schema's `$schema` keyword names another one. Use `required` to require keys. `format` is asserted: `date`, `ipv4` and `uuid` work without extra packages, `email` only checks for an `@` (use `pattern` for more), and formats such as `date-time` and `uri` pass unless `jsonschema`'s optional format packages are installed. Only local `$ref` values, such as `#/$defs/owner`, are supported, and not inside a subschema that has its own `$id`.\n\nReceives:\n    seed (SeedNode): The SeedNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the seed path. Seed paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the seed path. Only seed paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_seed_meta_matches_schema\n          json_schema:\n            properties:\n              maturity:\n                enum:\n                  - high\n                  - medium\n                  - low\n              owner:\n                type: string\n            required:\n              - owner\n    ```",
+      "properties": {
+        "code": {
+          "const": "SE007",
+          "default": "SE007",
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what the check does and why it is implemented.",
+          "title": "Description"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to exclude. A list matches if any pattern matches.",
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to include. A list matches if any pattern matches.",
+          "title": "Include"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelLanguage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models written in the specified language."
+        },
+        "materialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Materialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models with the specified materialization."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dbt-style node selector limiting which resources the check runs against (e.g. 'tag:finance', '+orders', 'stg_*,tag:critical').",
+          "title": "Selector"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckSeverity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "error",
+          "description": "Severity of the check, one of 'error' or 'warn'."
+        },
+        "name": {
+          "const": "check_seed_meta_matches_schema",
+          "default": "check_seed_meta_matches_schema",
+          "title": "Name",
+          "type": "string"
+        },
+        "json_schema": {
+          "additionalProperties": true,
+          "title": "Json Schema",
+          "type": "object"
+        }
+      },
+      "required": [
+        "json_schema"
+      ],
+      "title": "CheckSeedMetaMatchesSchema",
+      "type": "object"
+    },
     "CheckSeedNames": {
       "additionalProperties": false,
       "description": "Seed must have a name that matches the supplied regex.\n\n!!! info \"Rationale\"\n\n    Seed naming conventions help analysts and engineers quickly identify reference data in the warehouse and distinguish seeds from models or sources. A consistent prefix or pattern (e.g. `ref_` or `raw_`) makes it clear what type of data an object contains and prevents naming collisions between seeds and other resources in the project.\n\nParameters:\n    seed_name_pattern (str): Regexp the seed name must match.\n\nReceives:\n    seed (SeedNode): The SeedNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the seed path. Seed paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the seed path. Only seed paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_seed_names\n          include: ^seeds\n          seed_name_pattern: ^raw_\n    ```",
@@ -14463,6 +14975,134 @@
         }
       },
       "title": "CheckSnapshotHasUniqueKey",
+      "type": "object"
+    },
+    "CheckSnapshotMetaMatchesSchema": {
+      "additionalProperties": false,
+      "description": "The `meta` config for snapshots must match the specified JSON Schema.\n\n!!! info \"Rationale\"\n\n    `check_snapshot_has_meta_keys` makes sure that keys exist, but not what their values look like. A JSON Schema also checks the values, so that an owner, a maturity level or a review date has the same form in every snapshot, and tools that read `meta` can rely on it.\n\nParameters:\n    json_schema (JsonSchema): A JSON Schema that the `meta` config must match. `meta` is always an object, so `type: object` is not needed. The `dbt-bouncer` key (used for `skip_checks`) is left out before the check runs. The draft is Draft 2020-12, unless the schema's `$schema` keyword names another one. Use `required` to require keys. `format` is asserted: `date`, `ipv4` and `uuid` work without extra packages, `email` only checks for an `@` (use `pattern` for more), and formats such as `date-time` and `uri` pass unless `jsonschema`'s optional format packages are installed. Only local `$ref` values, such as `#/$defs/owner`, are supported, and not inside a subschema that has its own `$id`.\n\nReceives:\n    snapshot (SnapshotNode): The SnapshotNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the snapshot path. Snapshot paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the snapshot path. Only snapshot paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_snapshot_meta_matches_schema\n          json_schema:\n            properties:\n              maturity:\n                enum:\n                  - high\n                  - medium\n                  - low\n              owner:\n                type: string\n            required:\n              - owner\n    ```",
+      "properties": {
+        "code": {
+          "const": "SN007",
+          "default": "SN007",
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what the check does and why it is implemented.",
+          "title": "Description"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to exclude. A list matches if any pattern matches.",
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to include. A list matches if any pattern matches.",
+          "title": "Include"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelLanguage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models written in the specified language."
+        },
+        "materialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Materialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models with the specified materialization."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dbt-style node selector limiting which resources the check runs against (e.g. 'tag:finance', '+orders', 'stg_*,tag:critical').",
+          "title": "Selector"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckSeverity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "error",
+          "description": "Severity of the check, one of 'error' or 'warn'."
+        },
+        "name": {
+          "const": "check_snapshot_meta_matches_schema",
+          "default": "check_snapshot_meta_matches_schema",
+          "title": "Name",
+          "type": "string"
+        },
+        "json_schema": {
+          "additionalProperties": true,
+          "title": "Json Schema",
+          "type": "object"
+        }
+      },
+      "required": [
+        "json_schema"
+      ],
+      "title": "CheckSnapshotMetaMatchesSchema",
       "type": "object"
     },
     "CheckSnapshotNames": {
@@ -15984,6 +16624,134 @@
       "title": "CheckSourceLoaderPopulated",
       "type": "object"
     },
+    "CheckSourceMetaMatchesSchema": {
+      "additionalProperties": false,
+      "description": "The `meta` config for sources must match the specified JSON Schema.\n\n!!! info \"Rationale\"\n\n    `check_source_has_meta_keys` makes sure that keys exist, but not what their values look like. A JSON Schema also checks the values, so that an owner, a maturity level or a review date has the same form in every source, and tools that read `meta` can rely on it.\n\nParameters:\n    json_schema (JsonSchema): A JSON Schema that the `meta` config must match. `meta` is always an object, so `type: object` is not needed. The `dbt-bouncer` key (used for `skip_checks`) is left out before the check runs. The draft is Draft 2020-12, unless the schema's `$schema` keyword names another one. Use `required` to require keys. `format` is asserted: `date`, `ipv4` and `uuid` work without extra packages, `email` only checks for an `@` (use `pattern` for more), and formats such as `date-time` and `uri` pass unless `jsonschema`'s optional format packages are installed. Only local `$ref` values, such as `#/$defs/owner`, are supported, and not inside a subschema that has its own `$id`.\n\nReceives:\n    source (SourceNode): The SourceNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Source paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Only source paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_source_meta_matches_schema\n          json_schema:\n            properties:\n              maturity:\n                enum:\n                  - high\n                  - medium\n                  - low\n              owner:\n                type: string\n            required:\n              - owner\n    ```",
+      "properties": {
+        "code": {
+          "const": "SO018",
+          "default": "SO018",
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what the check does and why it is implemented.",
+          "title": "Description"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to exclude. A list matches if any pattern matches.",
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to include. A list matches if any pattern matches.",
+          "title": "Include"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelLanguage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models written in the specified language."
+        },
+        "materialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Materialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models with the specified materialization."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dbt-style node selector limiting which resources the check runs against (e.g. 'tag:finance', '+orders', 'stg_*,tag:critical').",
+          "title": "Selector"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckSeverity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "error",
+          "description": "Severity of the check, one of 'error' or 'warn'."
+        },
+        "name": {
+          "const": "check_source_meta_matches_schema",
+          "default": "check_source_meta_matches_schema",
+          "title": "Name",
+          "type": "string"
+        },
+        "json_schema": {
+          "additionalProperties": true,
+          "title": "Json Schema",
+          "type": "object"
+        }
+      },
+      "required": [
+        "json_schema"
+      ],
+      "title": "CheckSourceMetaMatchesSchema",
+      "type": "object"
+    },
     "CheckSourceMinDownstreamModels": {
       "additionalProperties": false,
       "description": "Sources must be referenced by at least the specified number of models.\n\n!!! info \"Rationale\"\n\n    Some sources are expected to feed multiple downstream models \u2014 for example, a raw events table that drives both a sessions model and a revenue model. Requiring a minimum number of consumers guards against accidental under-use and ensures that critical source data is fully exploited in the project's lineage.\n\n    With the default `min_number_of_models` of 1 this check is equivalent to `check_source_not_orphaned`; prefer that check if you only need to assert a source is referenced at least once, and use this check when you want to require a higher minimum.\n\nParameters:\n    min_number_of_models (int): Minimum number of models that must reference the source. Must be greater than 0.\n\nReceives:\n    models (list[ModelNode]): List of ModelNode objects parsed from `manifest.json`.\n    source (SourceNode): The SourceNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Source paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Only source paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_source_min_downstream_models\n    ```\n    ```yaml\n    manifest_checks:\n        - name: check_source_min_downstream_models\n          min_number_of_models: 2\n    ```",
@@ -17378,6 +18146,134 @@
       "title": "CheckTestHasWhereConfig",
       "type": "object"
     },
+    "CheckTestMetaMatchesSchema": {
+      "additionalProperties": false,
+      "description": "The `meta` config for data tests must match the specified JSON Schema.\n\n!!! info \"Rationale\"\n\n    `check_test_has_meta_keys` makes sure that keys exist, but not what their values look like. A JSON Schema also checks the values, so that an owner, a maturity level or a review date has the same form in every data test, and tools that read `meta` can rely on it.\n\nParameters:\n    json_schema (JsonSchema): A JSON Schema that the `meta` config must match. `meta` is always an object, so `type: object` is not needed. The `dbt-bouncer` key (used for `skip_checks`) is left out before the check runs. The draft is Draft 2020-12, unless the schema's `$schema` keyword names another one. Use `required` to require keys. `format` is asserted: `date`, `ipv4` and `uuid` work without extra packages, `email` only checks for an `@` (use `pattern` for more), and formats such as `date-time` and `uri` pass unless `jsonschema`'s optional format packages are installed. Only local `$ref` values, such as `#/$defs/owner`, are supported, and not inside a subschema that has its own `$id`.\n\nReceives:\n    test (TestNode): The TestNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the test path. Test paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the test path. Only test paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_test_meta_matches_schema\n          json_schema:\n            properties:\n              maturity:\n                enum:\n                  - high\n                  - medium\n                  - low\n              owner:\n                type: string\n            required:\n              - owner\n    ```",
+      "properties": {
+        "code": {
+          "const": "TE004",
+          "default": "TE004",
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what the check does and why it is implemented.",
+          "title": "Description"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to exclude. A list matches if any pattern matches.",
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to include. A list matches if any pattern matches.",
+          "title": "Include"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelLanguage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models written in the specified language."
+        },
+        "materialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Materialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models with the specified materialization."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dbt-style node selector limiting which resources the check runs against (e.g. 'tag:finance', '+orders', 'stg_*,tag:critical').",
+          "title": "Selector"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckSeverity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "error",
+          "description": "Severity of the check, one of 'error' or 'warn'."
+        },
+        "name": {
+          "const": "check_test_meta_matches_schema",
+          "default": "check_test_meta_matches_schema",
+          "title": "Name",
+          "type": "string"
+        },
+        "json_schema": {
+          "additionalProperties": true,
+          "title": "Json Schema",
+          "type": "object"
+        }
+      },
+      "required": [
+        "json_schema"
+      ],
+      "title": "CheckTestMetaMatchesSchema",
+      "type": "object"
+    },
     "CheckUnitTestCoverage": {
       "additionalProperties": false,
       "description": "Set the minimum percentage of models that have a unit test.\n\n!!! info \"Rationale\"\n\n    Unit tests validate that a model's SQL logic produces the correct output for a given set of inputs, independently of live data. Tracking coverage across the project ensures that critical business logic is not left untested, which reduces the risk of silent regressions when models are refactored or when source data shapes change unexpectedly.\n\nParameters:\n    min_unit_test_coverage_pct (int): The minimum percentage of models that must have a unit test.\n\nReceives:\n    models (list[ModelNode]): List of ModelNode objects parsed from `manifest.json`.\n    unit_tests (list[UnitTests]): List of UnitTests objects parsed from `manifest.json`.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    include (str | list[str] | None): Regex pattern(s) to match the model path. Only model paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_unit_test_coverage\n          min_unit_test_coverage_pct: 90\n    ```",
@@ -18051,6 +18947,7 @@
             "check_exposure_description_populated": "#/$defs/CheckExposureDescriptionPopulated",
             "check_exposure_has_meta_keys": "#/$defs/CheckExposureHasMetaKeys",
             "check_exposure_has_owner": "#/$defs/CheckExposureHasOwner",
+            "check_exposure_meta_matches_schema": "#/$defs/CheckExposureMetaMatchesSchema",
             "check_lineage_permitted_upstream_models": "#/$defs/CheckLineagePermittedUpstreamModels",
             "check_lineage_permitted_upstream_sources": "#/$defs/CheckLineagePermittedUpstreamSources",
             "check_lineage_seed_cannot_be_used": "#/$defs/CheckLineageSeedCannotBeUsed",
@@ -18062,6 +18959,7 @@
             "check_macro_is_used": "#/$defs/CheckMacroIsUsed",
             "check_macro_max_number_of_arguments": "#/$defs/CheckMacroMaxNumberOfArguments",
             "check_macro_max_number_of_lines": "#/$defs/CheckMacroMaxNumberOfLines",
+            "check_macro_meta_matches_schema": "#/$defs/CheckMacroMetaMatchesSchema",
             "check_macro_name_matches_file_name": "#/$defs/CheckMacroNameMatchesFileName",
             "check_macro_names": "#/$defs/CheckMacroNames",
             "check_macro_property_file_location": "#/$defs/CheckMacroPropertyFileLocation",
@@ -18114,6 +19012,7 @@
             "check_model_max_fanout": "#/$defs/CheckModelMaxFanout",
             "check_model_max_number_of_lines": "#/$defs/CheckModelMaxNumberOfLines",
             "check_model_max_upstream_dependencies": "#/$defs/CheckModelMaxUpstreamDependencies",
+            "check_model_meta_matches_schema": "#/$defs/CheckModelMetaMatchesSchema",
             "check_model_min_downstream_models": "#/$defs/CheckModelMinDownstreamModels",
             "check_model_names": "#/$defs/CheckModelNames",
             "check_model_number_of_grants": "#/$defs/CheckModelNumberOfGrants",
@@ -18129,12 +19028,14 @@
             "check_seed_description_populated": "#/$defs/CheckSeedDescriptionPopulated",
             "check_seed_has_meta_keys": "#/$defs/CheckSeedHasMetaKeys",
             "check_seed_has_unit_tests": "#/$defs/CheckSeedHasUnitTests",
+            "check_seed_meta_matches_schema": "#/$defs/CheckSeedMetaMatchesSchema",
             "check_seed_names": "#/$defs/CheckSeedNames",
             "check_semantic_model_based_on_non_public_models": "#/$defs/CheckSemanticModelBasedOnNonPublicModels",
             "check_snapshot_description_populated": "#/$defs/CheckSnapshotDescriptionPopulated",
             "check_snapshot_has_meta_keys": "#/$defs/CheckSnapshotHasMetaKeys",
             "check_snapshot_has_tags": "#/$defs/CheckSnapshotHasTags",
             "check_snapshot_has_unique_key": "#/$defs/CheckSnapshotHasUniqueKey",
+            "check_snapshot_meta_matches_schema": "#/$defs/CheckSnapshotMetaMatchesSchema",
             "check_snapshot_names": "#/$defs/CheckSnapshotNames",
             "check_snapshot_strategy": "#/$defs/CheckSnapshotStrategy",
             "check_source_description_populated": "#/$defs/CheckSourceDescriptionPopulated",
@@ -18145,6 +19046,7 @@
             "check_source_has_tags": "#/$defs/CheckSourceHasTags",
             "check_source_has_tests": "#/$defs/CheckSourceHasTests",
             "check_source_loader_populated": "#/$defs/CheckSourceLoaderPopulated",
+            "check_source_meta_matches_schema": "#/$defs/CheckSourceMetaMatchesSchema",
             "check_source_min_downstream_models": "#/$defs/CheckSourceMinDownstreamModels",
             "check_source_names": "#/$defs/CheckSourceNames",
             "check_source_not_orphaned": "#/$defs/CheckSourceNotOrphaned",
@@ -18156,6 +19058,7 @@
             "check_test_has_meta_keys": "#/$defs/CheckTestHasMetaKeys",
             "check_test_has_tags": "#/$defs/CheckTestHasTags",
             "check_test_has_where_config": "#/$defs/CheckTestHasWhereConfig",
+            "check_test_meta_matches_schema": "#/$defs/CheckTestMetaMatchesSchema",
             "check_unit_test_coverage": "#/$defs/CheckUnitTestCoverage",
             "check_unit_test_expect_format": "#/$defs/CheckUnitTestExpectFormat",
             "check_unit_test_given_formats": "#/$defs/CheckUnitTestGivenFormats"
@@ -18186,6 +19089,9 @@
           },
           {
             "$ref": "#/$defs/CheckExposureHasOwner"
+          },
+          {
+            "$ref": "#/$defs/CheckExposureMetaMatchesSchema"
           },
           {
             "$ref": "#/$defs/CheckLineagePermittedUpstreamModels"
@@ -18219,6 +19125,9 @@
           },
           {
             "$ref": "#/$defs/CheckMacroMaxNumberOfLines"
+          },
+          {
+            "$ref": "#/$defs/CheckMacroMetaMatchesSchema"
           },
           {
             "$ref": "#/$defs/CheckMacroNameMatchesFileName"
@@ -18377,6 +19286,9 @@
             "$ref": "#/$defs/CheckModelMaxUpstreamDependencies"
           },
           {
+            "$ref": "#/$defs/CheckModelMetaMatchesSchema"
+          },
+          {
             "$ref": "#/$defs/CheckModelMinDownstreamModels"
           },
           {
@@ -18422,6 +19334,9 @@
             "$ref": "#/$defs/CheckSeedHasUnitTests"
           },
           {
+            "$ref": "#/$defs/CheckSeedMetaMatchesSchema"
+          },
+          {
             "$ref": "#/$defs/CheckSeedNames"
           },
           {
@@ -18438,6 +19353,9 @@
           },
           {
             "$ref": "#/$defs/CheckSnapshotHasUniqueKey"
+          },
+          {
+            "$ref": "#/$defs/CheckSnapshotMetaMatchesSchema"
           },
           {
             "$ref": "#/$defs/CheckSnapshotNames"
@@ -18468,6 +19386,9 @@
           },
           {
             "$ref": "#/$defs/CheckSourceLoaderPopulated"
+          },
+          {
+            "$ref": "#/$defs/CheckSourceMetaMatchesSchema"
           },
           {
             "$ref": "#/$defs/CheckSourceMinDownstreamModels"
@@ -18501,6 +19422,9 @@
           },
           {
             "$ref": "#/$defs/CheckTestHasWhereConfig"
+          },
+          {
+            "$ref": "#/$defs/CheckTestMetaMatchesSchema"
           },
           {
             "$ref": "#/$defs/CheckUnitTestCoverage"
