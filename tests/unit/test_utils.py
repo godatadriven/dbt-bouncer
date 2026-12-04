@@ -1160,3 +1160,287 @@ def test_get_cache_dir_honours_env_var(monkeypatch, tmp_path):
 
     monkeypatch.delenv("DBT_BOUNCER_CACHE_DIR")
     assert get_cache_dir() == Path.home() / ".cache" / "dbt-bouncer"
+
+
+_GOVERNANCE_SCHEMA = {
+    "type": "object",
+    "required": ["owner", "status"],
+    "properties": {
+        "owner": {"type": "string", "pattern": "^@[a-z]+$"},
+        "status": {"enum": ["beta", "verified"]},
+        "reviewed": {"type": "string", "format": "date"},
+    },
+}
+
+
+@pytest.mark.parametrize(
+    ("meta", "schema"),
+    [
+        pytest.param(
+            {"owner": "@finance", "status": "beta", "reviewed": "2026-11-30"},
+            _GOVERNANCE_SCHEMA,
+            id="matches",
+        ),
+        pytest.param(None, {"type": "object"}, id="meta_none_no_required"),
+        pytest.param(
+            {"owner": {"name": "finance"}},
+            {
+                "$defs": {"team": {"type": "object", "required": ["name"]}},
+                "properties": {"owner": {"$ref": "#/$defs/team"}},
+            },
+            id="local_ref_matches",
+        ),
+    ],
+)
+def test_find_meta_schema_failure_passes(meta, schema):
+    from dbt_bouncer.utils import find_meta_schema_failure
+
+    assert find_meta_schema_failure(meta, schema) is None
+
+
+@pytest.mark.parametrize(
+    ("meta", "schema", "expected"),
+    [
+        pytest.param(
+            {"owner": "@finance", "status": "stale"},
+            _GOVERNANCE_SCHEMA,
+            "$.status: 'stale' is not one of ['beta', 'verified']",
+            id="enum",
+        ),
+        pytest.param(
+            {"owner": "finance", "status": "beta"},
+            _GOVERNANCE_SCHEMA,
+            "$.owner: 'finance' does not match '^@[a-z]+$'",
+            id="pattern",
+        ),
+        pytest.param(
+            {"owner": "@finance", "status": "beta", "reviewed": "2026-02-30"},
+            _GOVERNANCE_SCHEMA,
+            "$.reviewed: '2026-02-30' is not a 'date'",
+            id="format_date_is_asserted",
+        ),
+        pytest.param(
+            {"owner": "@finance"},
+            _GOVERNANCE_SCHEMA,
+            "$: 'status' is a required property",
+            id="required",
+        ),
+        pytest.param(
+            None,
+            _GOVERNANCE_SCHEMA,
+            "$: 'owner' is a required property",
+            id="meta_none_is_empty",
+        ),
+        pytest.param(
+            {"owner": "@finance", "status": "beta", "extra": 1},
+            {**_GOVERNANCE_SCHEMA, "additionalProperties": False},
+            "Additional properties are not allowed ('extra' was unexpected)",
+            id="additional_properties",
+        ),
+        pytest.param(
+            {"owner": {}},
+            {
+                "$defs": {"team": {"type": "object", "required": ["name"]}},
+                "properties": {"owner": {"$ref": "#/$defs/team"}},
+            },
+            "$.owner: 'name' is a required property",
+            id="local_ref_applies",
+        ),
+        pytest.param(
+            {"n": 1},
+            {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "properties": {"n": {"exclusiveMinimum": 1}},
+            },
+            "$.n: 1 is less than or equal to the minimum of 1",
+            id="draft_7_from_dollar_schema",
+        ),
+    ],
+)
+def test_find_meta_schema_failure_fails(meta, schema, expected):
+    from dbt_bouncer.utils import find_meta_schema_failure
+
+    failure = find_meta_schema_failure(meta, schema)
+    assert failure is not None
+    assert failure.startswith("does not match the `meta` schema: ")
+    assert expected in failure
+
+
+def test_find_meta_schema_failure_explains_any_of():
+    from dbt_bouncer.utils import find_meta_schema_failure
+
+    failure = find_meta_schema_failure(
+        {"owner": 1},
+        {
+            "properties": {
+                "owner": {
+                    "anyOf": [
+                        {"type": "string"},
+                        {"type": "object", "required": ["name"]},
+                    ]
+                }
+            }
+        },
+    )
+    assert failure == (
+        "does not match the `meta` schema: "
+        "$.owner: 1 is not valid under any of the given schemas "
+        "(best match: 1 is not of type 'string')"
+    )
+
+
+def test_find_meta_schema_failure_lists_every_error_sorted_by_path():
+    from dbt_bouncer.utils import find_meta_schema_failure
+
+    failure = find_meta_schema_failure(
+        {"owner": "finance", "status": "stale"}, _GOVERNANCE_SCHEMA
+    )
+    assert failure == (
+        "does not match the `meta` schema: "
+        "$.owner: 'finance' does not match '^@[a-z]+$'; "
+        "$.status: 'stale' is not one of ['beta', 'verified']"
+    )
+
+
+def test_validate_json_schema_accepts_a_valid_schema():
+    from dbt_bouncer.types import validate_json_schema
+
+    assert validate_json_schema(_GOVERNANCE_SCHEMA) is _GOVERNANCE_SCHEMA
+
+
+@pytest.mark.parametrize(
+    ("schema", "match"),
+    [
+        pytest.param({"type": "strng"}, "Invalid JSON Schema", id="invalid_type"),
+        pytest.param(
+            {"properties": {"x": {"$ref": "https://example.com/s.json"}}},
+            r"Only local `\$ref` values .* 'https://example.com/s.json'",
+            id="remote_ref",
+        ),
+        pytest.param(
+            {"$defs": {"a": {"items": [{"$ref": "other.json#/a"}]}}},
+            r"'other.json#/a'",
+            id="relative_ref_nested_in_list",
+        ),
+        pytest.param(
+            {"properties": {"maturity": {"$ref": "#/$defs/missing"}}},
+            r"Unresolvable local `\$ref`: '#/\$defs/missing'",
+            id="dangling_local_ref",
+        ),
+        pytest.param(
+            {"properties": {"tier": {"const": b"hi"}}},
+            "JSON Schema must be JSON-serializable",
+            id="not_json_serializable",
+        ),
+        pytest.param(
+            {"$schema": ["x"]},
+            r"`\$schema` must be a string",
+            id="non_string_dollar_schema",
+        ),
+        pytest.param(
+            {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "dependencies": {"enum": {"$ref": "https://example.com/s.json"}},
+            },
+            r"'https://example.com/s.json'",
+            id="remote_ref_under_draft_7_dependencies",
+        ),
+        pytest.param(
+            {"$schema": "https://example.com/nope", "type": "object"},
+            r"Unknown `\$schema`: 'https://example.com/nope'",
+            id="unknown_dollar_schema",
+        ),
+        pytest.param(
+            {"properties": {"o": {"$dynamicRef": "https://example.com/s.json"}}},
+            r"'https://example.com/s.json'",
+            id="remote_dynamic_ref",
+        ),
+        pytest.param(
+            {"properties": {"enum": {"$ref": "https://example.com/s.json"}}},
+            r"'https://example.com/s.json'",
+            id="remote_ref_under_a_property_named_like_a_keyword",
+        ),
+    ],
+)
+def test_validate_json_schema_rejects(schema, match):
+    from dbt_bouncer.types import validate_json_schema
+
+    with pytest.raises(ValueError, match=match):
+        validate_json_schema(schema)
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        pytest.param({"const": {"$ref": "https://example.com/s.json"}}, id="const"),
+        pytest.param({"enum": [{"$ref": "https://example.com/s.json"}]}, id="enum"),
+        pytest.param({"default": {"$ref": "https://example.com/s.json"}}, id="default"),
+        pytest.param(
+            {"examples": [{"$ref": "https://example.com/s.json"}]}, id="examples"
+        ),
+    ],
+)
+def test_validate_json_schema_ignores_ref_shaped_data(schema):
+    """A `$ref` key inside a data keyword is a literal value, not a reference."""
+    from dbt_bouncer.types import validate_json_schema
+
+    assert validate_json_schema(schema) is schema
+
+
+def test_find_meta_schema_failure_accepts_non_string_schema_keys():
+    """YAML can produce an int key (`1:`) below the top level of the schema."""
+    from dbt_bouncer.utils import find_meta_schema_failure
+
+    assert (
+        find_meta_schema_failure(
+            {"owner": "x"}, {"properties": {1: {"type": "string"}}}
+        )
+        is None
+    )
+
+
+def test_validate_json_schema_accepts_resolvable_local_refs():
+    from dbt_bouncer.types import validate_json_schema
+
+    schema = {
+        "$defs": {
+            "a/b": {},
+            "meta": {"$dynamicAnchor": "meta"},
+            "team": {"$anchor": "team", "type": "string"},
+        },
+        "properties": {
+            "anchor": {"$ref": "#team"},
+            "dynamic": {"$dynamicRef": "#meta"},
+            "escaped": {"$ref": "#/$defs/a~1b"},
+            "pointer": {"$ref": "#/$defs/team"},
+            "root": {"$ref": "#"},
+        },
+    }
+    assert validate_json_schema(schema) is schema
+
+
+def test_find_meta_schema_failure_sorts_array_indexes_as_numbers():
+    from dbt_bouncer.utils import find_meta_schema_failure
+
+    failure = find_meta_schema_failure(
+        {"xs": [1] * 11}, {"properties": {"xs": {"items": {"type": "string"}}}}
+    )
+    assert failure is not None
+    paths = [part.split(":")[0] for part in failure.split(": ", 1)[1].split("; ")]
+    assert paths == [f"$.xs[{i}]" for i in range(11)]
+
+
+def test_find_meta_schema_failure_ignores_the_dbt_bouncer_key():
+    """`meta.dbt-bouncer` holds dbt-bouncer's own config (`skip_checks`), not data."""
+    from dbt_bouncer.utils import find_meta_schema_failure
+
+    meta = {
+        "dbt-bouncer": {"skip_checks": ["check_model_description_populated"]},
+        "owner": "finance",
+    }
+    schema = {
+        "additionalProperties": False,
+        "properties": {"owner": {"type": "string"}},
+        "required": ["owner"],
+    }
+    assert find_meta_schema_failure(meta, schema) is None
