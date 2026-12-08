@@ -23,14 +23,14 @@
 | src/dbt\_bouncer/checks/info\_schema/grain.py               |       16 |        0 |        6 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/info\_schema/query.py               |       12 |        0 |        2 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/info\_schema/sources.py             |       11 |        0 |        4 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/check\_exposures.py        |       50 |        0 |       24 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/check\_exposures.py        |       56 |        0 |       26 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/check\_lineage.py          |       37 |        0 |       16 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/check\_macros.py           |      138 |        0 |       72 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/check\_macros.py           |      143 |        0 |       74 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/check\_metadata.py         |       10 |        0 |        2 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/check\_seeds.py            |       40 |        0 |       12 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/check\_seeds.py            |       45 |        0 |       14 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/check\_semantic\_models.py |       14 |        0 |        8 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/check\_snapshots.py        |       50 |        0 |       24 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/check\_tests.py            |       30 |        0 |       16 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/check\_snapshots.py        |       55 |        0 |       26 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/check\_tests.py            |       35 |        0 |       18 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/check\_unit\_tests.py      |       31 |        0 |       18 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/\_\_init\_\_.py     |        0 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/access.py           |       55 |        0 |       24 |        0 |     100% |           |
@@ -39,7 +39,7 @@
 | src/dbt\_bouncer/checks/manifest/models/description.py      |       56 |        0 |       26 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/directories.py      |       67 |        0 |       34 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/lineage.py          |      107 |        0 |       48 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/models/meta.py             |       17 |        0 |        4 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/models/meta.py             |       23 |        0 |        6 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/naming.py           |       21 |        0 |        8 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/tags.py             |       17 |        0 |       10 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/tests.py            |       61 |        0 |       32 |        0 |     100% |           |
@@ -50,7 +50,7 @@
 | src/dbt\_bouncer/checks/manifest/sources/freshness.py       |       11 |        0 |        4 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/sources/lineage.py         |       36 |        0 |       10 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/sources/loader.py          |        5 |        0 |        2 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/sources/meta.py            |       27 |        0 |        6 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/sources/meta.py            |       32 |        0 |        8 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/sources/naming.py          |        9 |        0 |        2 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/sources/tags.py            |       16 |        0 |       10 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/sources/tests.py           |        8 |        0 |        2 |        0 |     100% |           |
@@ -76,7 +76,7 @@
 | src/dbt\_bouncer/configuration\_file/parser.py              |       57 |        0 |       10 |        0 |     100% |           |
 | src/dbt\_bouncer/configuration\_file/validator.py           |      462 |        0 |      186 |        0 |     100% |           |
 | src/dbt\_bouncer/context.py                                 |       62 |        0 |        0 |        0 |     100% |           |
-| src/dbt\_bouncer/enums.py                                   |      234 |        0 |        0 |        0 |     100% |           |
+| src/dbt\_bouncer/enums.py                                   |      241 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/exceptions.py                              |        6 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/executor.py                                |       53 |        0 |       16 |        0 |     100% |           |
 | src/dbt\_bouncer/main.py                                    |       33 |        0 |        8 |        0 |     100% |           |
@@ -91,10 +91,10 @@
 | src/dbt\_bouncer/selectors.py                               |      141 |        0 |       66 |        0 |     100% |           |
 | src/dbt\_bouncer/sql\_utils.py                              |       51 |        0 |       18 |        0 |     100% |           |
 | src/dbt\_bouncer/testing.py                                 |       92 |        0 |       26 |        0 |     100% |           |
-| src/dbt\_bouncer/types.py                                   |       19 |        0 |        4 |        0 |     100% |           |
-| src/dbt\_bouncer/utils.py                                   |      392 |        0 |      152 |        0 |     100% |           |
+| src/dbt\_bouncer/types.py                                   |       73 |        0 |       24 |        0 |     100% |           |
+| src/dbt\_bouncer/utils.py                                   |      412 |        0 |      156 |        0 |     100% |           |
 | src/dbt\_bouncer/version.py                                 |        2 |        0 |        0 |        0 |     100% |           |
-| **TOTAL**                                                   | **5323** |    **0** | **1802** |    **0** | **100%** |           |
+| **TOTAL**                                                   | **5441** |    **0** | **1840** |    **0** | **100%** |           |
 
 
 ## Setup coverage badge
