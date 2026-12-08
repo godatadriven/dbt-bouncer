@@ -546,6 +546,31 @@ class CheckModelHasSemiColon(BaseCheck):
         )
 
 
+def _tags_criteria_failure_message(
+    tags_on_resource: List[str],
+    reference_tags: List[str],
+    criteria: Literal["any", "all", "one"],
+) -> Optional[str]:
+    """Check `tags_on_resource` against `reference_tags` using `criteria`.
+
+    Returns:
+        Optional[str]: A failure message if the criteria are not satisfied, otherwise `None`.
+
+    """
+    if criteria == "any" and not any(tag in tags_on_resource for tag in reference_tags):
+        return f"does not have any of the required tags: {reference_tags}"
+    if criteria == "all":
+        missing_tags = [tag for tag in reference_tags if tag not in tags_on_resource]
+        if missing_tags:
+            return f"is missing required tags: {missing_tags}"
+    if (
+        criteria == "one"
+        and sum(tag in tags_on_resource for tag in reference_tags) != 1
+    ):
+        return f"must have exactly one of the required tags: {reference_tags}"
+    return None
+
+
 class CheckModelHasTags(BaseCheck):
     """Models must have the specified tags.
 
@@ -578,19 +603,57 @@ class CheckModelHasTags(BaseCheck):
 
     def execute(self) -> None:
         """Execute the check."""
-        if self.criteria == "any":
-            assert any(tag in self.model.tags for tag in self.tags), (
-                f"`{get_clean_model_name(self.model.unique_id)}` does not have any of the required tags: {self.tags}."
-            )
-        elif self.criteria == "all":
-            missing_tags = [tag for tag in self.tags if tag not in self.model.tags]
-            assert not missing_tags, (
-                f"`{get_clean_model_name(self.model.unique_id)}` is missing required tags: {missing_tags}."
-            )
-        elif self.criteria == "one":
-            assert sum(tag in self.model.tags for tag in self.tags) == 1, (
-                f"`{get_clean_model_name(self.model.unique_id)}` must have exactly one of the required tags: {self.tags}."
-            )
+        failure = _tags_criteria_failure_message(
+            self.model.tags, self.tags, self.criteria
+        )
+        assert failure is None, (
+            f"`{get_clean_model_name(self.model.unique_id)}` {failure}."
+        )
+
+
+class CheckModelHasDatabricksTags(BaseCheck):
+    """Models must have the specified Databricks tags (`databricks_tags`). Only applicable when using the Databricks adapter, as `databricks_tags` is a Databricks-specific model config. See https://docs.getdbt.com/reference/resource-configs/databricks-configs.
+
+    Parameters:
+        criteria: (Optional[Literal["any", "all", "one"]]): Whether the model must have any, all, or exactly one of the specified `databricks_tags`. Default: `all`.
+        databricks_tags (List[str]): List of `databricks_tags` to check for.
+        model (DbtBouncerModelBase): The DbtBouncerModelBase object to check.
+
+    Other Parameters:
+        description (Optional[str]): Description of what the check does and why it is implemented.
+        exclude (Optional[str]): Regex pattern to match the model path. Model paths that match the pattern will not be checked.
+        include (Optional[str]): Regex pattern to match the model path. Only model paths that match the pattern will be checked.
+        severity (Optional[Literal["error", "warn"]]): Severity level of the check. Default: `error`.
+
+    Example(s):
+        ```yaml
+        manifest_checks:
+            - name: check_model_has_databricks_tags
+              databricks_tags:
+                - tag_1
+                - tag_2
+        ```
+
+    """
+
+    criteria: Literal["any", "all", "one"] = Field(default="all")
+    databricks_tags: List[str]
+    model: "DbtBouncerModelBase" = Field(default=None)
+    name: Literal["check_model_has_databricks_tags"]
+
+    def execute(self) -> None:
+        """Execute the check."""
+        model_databricks_tags = (
+            getattr(self.model.config, "databricks_tags", None) or []
+        )
+        if isinstance(model_databricks_tags, str):
+            model_databricks_tags = [model_databricks_tags]
+        failure = _tags_criteria_failure_message(
+            model_databricks_tags, self.databricks_tags, self.criteria
+        )
+        assert failure is None, (
+            f"`{get_clean_model_name(self.model.unique_id)}` {failure}."
+        )
 
 
 class CheckModelHasUniqueTest(BaseCheck):

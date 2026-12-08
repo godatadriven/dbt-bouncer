@@ -32,6 +32,7 @@ from dbt_bouncer.checks.manifest.check_models import (
     CheckModelGrantPrivilege,
     CheckModelGrantPrivilegeRequired,
     CheckModelHasContractsEnforced,
+    CheckModelHasDatabricksTags,
     CheckModelHasMetaKeys,
     CheckModelHasNoUpstreamDependencies,
     CheckModelHasSemiColon,
@@ -65,6 +66,7 @@ CheckModelDocumentedInSameDirectory.model_rebuild()
 CheckModelGrantPrivilege.model_rebuild()
 CheckModelGrantPrivilegeRequired.model_rebuild()
 CheckModelHasContractsEnforced.model_rebuild()
+CheckModelHasDatabricksTags.model_rebuild()
 CheckModelHasMetaKeys.model_rebuild()
 CheckModelHasNoUpstreamDependencies.model_rebuild()
 CheckModelHasSemiColon.model_rebuild()
@@ -1380,6 +1382,145 @@ def test_check_model_has_tags(model, tags, criteria, expectation):
             model=model,
             name="check_model_has_tags",
             tags=tags,
+            criteria=criteria,
+        ).execute()
+
+
+@pytest.mark.parametrize(
+    ("model", "databricks_tags", "criteria", "expectation"),
+    [
+        (
+            Nodes4(
+                **{
+                    "alias": "model_1",
+                    "checksum": {"name": "sha256", "checksum": ""},
+                    "columns": {
+                        "col_1": {"index": 1, "name": "col_1", "type": "INTEGER"}
+                    },
+                    "config": {"databricks_tags": ["tag_1", "tag_2"]},
+                    "depends_on": {"nodes": []},
+                    "fqn": ["package_name", "model_1"],
+                    "name": "model_1",
+                    "original_file_path": "model_1.sql",
+                    "package_name": "package_name",
+                    "path": "staging/finance/model_1.sql",
+                    "resource_type": "model",
+                    "schema": "main",
+                    "tags": [],
+                    "unique_id": "model.package_name.model_1",
+                },
+            ),
+            ["tag_1", "tag_2"],
+            "all",
+            does_not_raise(),
+        ),
+        (
+            Nodes4(
+                **{
+                    "alias": "model_1",
+                    "checksum": {"name": "sha256", "checksum": ""},
+                    "columns": {
+                        "col_1": {"index": 1, "name": "col_1", "type": "INTEGER"}
+                    },
+                    "config": {"databricks_tags": ["tag_1"]},
+                    "depends_on": {"nodes": []},
+                    "fqn": ["package_name", "model_1"],
+                    "name": "model_1",
+                    "original_file_path": "model_1.sql",
+                    "package_name": "package_name",
+                    "path": "staging/finance/model_1.sql",
+                    "resource_type": "model",
+                    "schema": "main",
+                    "tags": [],
+                    "unique_id": "model.package_name.model_1",
+                },
+            ),
+            ["tag_1", "tag_2"],
+            "all",
+            pytest.raises(AssertionError),
+        ),
+        (
+            Nodes4(
+                **{
+                    "alias": "model_1",
+                    "checksum": {"name": "sha256", "checksum": ""},
+                    "columns": {
+                        "col_1": {"index": 1, "name": "col_1", "type": "INTEGER"}
+                    },
+                    "config": {"databricks_tags": ["tag_1", "tag_3"]},
+                    "depends_on": {"nodes": []},
+                    "fqn": ["package_name", "model_1"],
+                    "name": "model_1",
+                    "original_file_path": "model_1.sql",
+                    "package_name": "package_name",
+                    "path": "staging/finance/model_1.sql",
+                    "resource_type": "model",
+                    "schema": "main",
+                    "tags": [],
+                    "unique_id": "model.package_name.model_1",
+                },
+            ),
+            ["tag_1", "tag_2"],
+            "one",
+            does_not_raise(),
+        ),
+        (
+            Nodes4(
+                **{
+                    "alias": "model_1",
+                    "checksum": {"name": "sha256", "checksum": ""},
+                    "columns": {
+                        "col_1": {"index": 1, "name": "col_1", "type": "INTEGER"}
+                    },
+                    "config": {"databricks_tags": ["tag_1", "tag_2"]},
+                    "depends_on": {"nodes": []},
+                    "fqn": ["package_name", "model_1"],
+                    "name": "model_1",
+                    "original_file_path": "model_1.sql",
+                    "package_name": "package_name",
+                    "path": "staging/finance/model_1.sql",
+                    "resource_type": "model",
+                    "schema": "main",
+                    "tags": [],
+                    "unique_id": "model.package_name.model_1",
+                },
+            ),
+            ["tag_1", "tag_2"],
+            "one",
+            pytest.raises(AssertionError),
+        ),
+        (
+            Nodes4(
+                **{
+                    "alias": "model_1",
+                    "checksum": {"name": "sha256", "checksum": ""},
+                    "columns": {
+                        "col_1": {"index": 1, "name": "col_1", "type": "INTEGER"}
+                    },
+                    "depends_on": {"nodes": []},
+                    "fqn": ["package_name", "model_1"],
+                    "name": "model_1",
+                    "original_file_path": "model_1.sql",
+                    "package_name": "package_name",
+                    "path": "staging/finance/model_1.sql",
+                    "resource_type": "model",
+                    "schema": "main",
+                    "tags": [],
+                    "unique_id": "model.package_name.model_1",
+                },
+            ),
+            ["tag_1"],
+            "any",
+            pytest.raises(AssertionError),
+        ),
+    ],
+)
+def test_check_model_has_databricks_tags(model, databricks_tags, criteria, expectation):
+    with expectation:
+        CheckModelHasDatabricksTags(
+            model=model,
+            name="check_model_has_databricks_tags",
+            databricks_tags=databricks_tags,
             criteria=criteria,
         ).execute()
 
