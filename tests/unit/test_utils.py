@@ -1387,6 +1387,14 @@ def test_validate_json_schema_ignores_ref_shaped_data(schema):
     assert validate_json_schema(schema) is schema
 
 
+def test_validate_json_schema_ignores_non_string_ref():
+    """A non-string `$ref` in an annotation keyword is not a reference."""
+    from dbt_bouncer.types import validate_json_schema
+
+    schema = {"x-docs": {"$ref": 1}}
+    assert validate_json_schema(schema) is schema
+
+
 def test_find_meta_schema_failure_accepts_non_string_schema_keys():
     """YAML can produce an int key (`1:`) below the top level of the schema."""
     from dbt_bouncer.utils import find_meta_schema_failure
