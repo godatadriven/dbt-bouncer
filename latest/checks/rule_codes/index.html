@@ -2106,7 +2106,7 @@
 <td><code>EX</code></td>
 <td>Exposures</td>
 <td><code>manifest_checks</code></td>
-<td>6</td>
+<td>7</td>
 </tr>
 <tr>
 <td><code>IS</code></td>
@@ -2124,7 +2124,7 @@
 <td><code>MA</code></td>
 <td>Macros</td>
 <td><code>manifest_checks</code></td>
-<td>10</td>
+<td>11</td>
 </tr>
 <tr>
 <td><code>ME</code></td>
@@ -2136,7 +2136,7 @@
 <td><code>MO</code></td>
 <td>Models</td>
 <td><code>manifest_checks</code></td>
-<td>59</td>
+<td>60</td>
 </tr>
 <tr>
 <td><code>RR</code></td>
@@ -2148,7 +2148,7 @@
 <td><code>SE</code></td>
 <td>Seeds</td>
 <td><code>manifest_checks</code></td>
-<td>6</td>
+<td>7</td>
 </tr>
 <tr>
 <td><code>SM</code></td>
@@ -2160,19 +2160,19 @@
 <td><code>SN</code></td>
 <td>Snapshots</td>
 <td><code>manifest_checks</code></td>
-<td>6</td>
+<td>7</td>
 </tr>
 <tr>
 <td><code>SO</code></td>
 <td>Sources</td>
 <td><code>manifest_checks</code></td>
-<td>17</td>
+<td>18</td>
 </tr>
 <tr>
 <td><code>TE</code></td>
 <td>Tests</td>
 <td><code>manifest_checks</code></td>
-<td>3</td>
+<td>4</td>
 </tr>
 <tr>
 <td><code>UT</code></td>
@@ -2288,6 +2288,11 @@
 <td><code>EX006</code></td>
 <td><code>check_exposure_has_owner</code></td>
 <td>Exposures must have owner information populated.</td>
+</tr>
+<tr>
+<td><code>EX007</code></td>
+<td><code>check_exposure_meta_matches_schema</code></td>
+<td>The <code>meta</code> config for exposures must match the specified JSON Schema.</td>
 </tr>
 </tbody>
 </table>
@@ -2439,6 +2444,11 @@
 <td><code>MA010</code></td>
 <td><code>check_macro_property_file_location</code></td>
 <td>Macro properties files must follow the guidance provided by dbt <a href="https://docs.getdbt.com/best-practices/how-we-structure/5-the-rest-of-the-project#how-we-use-the-other-folders">here</a>.</td>
+</tr>
+<tr>
+<td><code>MA011</code></td>
+<td><code>check_macro_meta_matches_schema</code></td>
+<td>The <code>meta</code> config for macros must match the specified JSON Schema.</td>
 </tr>
 </tbody>
 </table>
@@ -2764,6 +2774,11 @@
 <td><code>check_model_has_group</code></td>
 <td>Models must be assigned to a group.</td>
 </tr>
+<tr>
+<td><code>MO060</code></td>
+<td><code>check_model_meta_matches_schema</code></td>
+<td>The <code>meta</code> config for models must match the specified JSON Schema.</td>
+</tr>
 </tbody>
 </table>
 <h2 id="run-results-rr">Run results (<code>RR</code>)<a class="headerlink" href="#run-results-rr" title="Permanent link">#</a></h2>
@@ -2828,6 +2843,11 @@
 <td><code>check_seed_names</code></td>
 <td>Seed must have a name that matches the supplied regex.</td>
 </tr>
+<tr>
+<td><code>SE007</code></td>
+<td><code>check_seed_meta_matches_schema</code></td>
+<td>The <code>meta</code> config for seeds must match the specified JSON Schema.</td>
+</tr>
 </tbody>
 </table>
 <h2 id="semantic-models-sm">Semantic models (<code>SM</code>)<a class="headerlink" href="#semantic-models-sm" title="Permanent link">#</a></h2>
@@ -2886,6 +2906,11 @@
 <td><code>SN006</code></td>
 <td><code>check_snapshot_strategy</code></td>
 <td>Snapshots must use an allowed strategy and have the required strategy-specific configuration.</td>
+</tr>
+<tr>
+<td><code>SN007</code></td>
+<td><code>check_snapshot_meta_matches_schema</code></td>
+<td>The <code>meta</code> config for snapshots must match the specified JSON Schema.</td>
 </tr>
 </tbody>
 </table>
@@ -2984,6 +3009,11 @@
 <td><code>check_source_top_level_description_populated</code></td>
 <td>Sources must have a populated description on the top-level <code>sources:</code> entry.</td>
 </tr>
+<tr>
+<td><code>SO018</code></td>
+<td><code>check_source_meta_matches_schema</code></td>
+<td>The <code>meta</code> config for sources must match the specified JSON Schema.</td>
+</tr>
 </tbody>
 </table>
 <h2 id="tests-te">Tests (<code>TE</code>)<a class="headerlink" href="#tests-te" title="Permanent link">#</a></h2>
@@ -3010,6 +3040,11 @@
 <td><code>TE003</code></td>
 <td><code>check_test_has_where_config</code></td>
 <td>Data tests must have a <code>where</code> config set.</td>
+</tr>
+<tr>
+<td><code>TE004</code></td>
+<td><code>check_test_meta_matches_schema</code></td>
+<td>The <code>meta</code> config for data tests must match the specified JSON Schema.</td>
 </tr>
 </tbody>
 </table>
