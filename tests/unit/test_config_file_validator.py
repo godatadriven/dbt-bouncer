@@ -2346,3 +2346,37 @@ def test_validate_conf_skips_cache_when_key_unserialisable(isolated_cache_dir):
 
     assert conf.manifest_checks[0].max_number_of_lines == 2**70
     assert list(isolated_cache_dir.glob("conf_*.json")) == []
+
+
+@pytest.mark.parametrize(
+    ("json_schema", "match"),
+    [
+        pytest.param({"type": "strng"}, "Invalid JSON Schema", id="invalid_schema"),
+        pytest.param(
+            {"properties": {"owner": {"$ref": "https://example.com/owner.json"}}},
+            "Only local `\\$ref` values",
+            id="remote_ref",
+        ),
+        pytest.param(
+            {"properties": {"owner": {"$ref": "#/$defs/missing"}}},
+            "Unresolvable local `\\$ref`",
+            id="dangling_local_ref",
+        ),
+    ],
+)
+def test_validate_conf_rejects_invalid_json_schema(json_schema, match, monkeypatch):
+    """An invalid `json_schema` is a config error at load time, like an invalid regex."""
+    monkeypatch.setenv("DBT_BOUNCER_DISABLE_CONF_CACHE", "1")
+
+    with pytest.raises(DbtBouncerConfigError, match=match):
+        validate_conf(
+            check_categories=["manifest_checks"],
+            config_file_contents={
+                "manifest_checks": [
+                    {
+                        "name": "check_model_meta_matches_schema",
+                        "json_schema": json_schema,
+                    }
+                ]
+            },
+        )

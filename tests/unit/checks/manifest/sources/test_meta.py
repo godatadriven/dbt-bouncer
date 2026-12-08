@@ -173,6 +173,47 @@ class TestCheckSourceHasMetaKeys:
         )
 
 
+_META_SCHEMA = {
+    "required": ["owner"],
+    "properties": {"maturity": {"enum": ["high", "medium", "low"]}},
+}
+
+
+class TestCheckSourceMetaMatchesSchema:
+    @pytest.mark.parametrize(
+        ("meta", "check_fn"),
+        [
+            pytest.param(
+                {"maturity": "high", "owner": "Finance"},
+                check_passes,
+                id="matches",
+            ),
+            pytest.param({"owner": "Finance"}, check_passes, id="optional_key_absent"),
+            pytest.param(
+                {"maturity": "unknown", "owner": "Finance"},
+                check_fails,
+                id="value_not_in_enum",
+            ),
+            pytest.param({"maturity": "high"}, check_fails, id="required_key_missing"),
+            pytest.param(None, check_fails, id="meta_none_is_empty"),
+        ],
+    )
+    def test_check_source_meta_matches_schema(self, meta, check_fn):
+        check_fn(
+            "check_source_meta_matches_schema",
+            json_schema=_META_SCHEMA,
+            source={"meta": meta},
+        )
+
+    def test_fails_message(self):
+        check_fails(
+            "check_source_meta_matches_schema",
+            json_schema=_META_SCHEMA,
+            source={"meta": {}},
+            match=r"`source_1\.table_1`\ does\ not\ match\ the\ `meta`\ schema:\ \$:\ 'owner'\ is\ a\ required\ property",
+        )
+
+
 class TestCheckSourcePiiMeta:
     @pytest.mark.parametrize(
         ("source_override", "column_name_pattern", "meta_key"),

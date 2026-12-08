@@ -93,6 +93,17 @@ manifest_checks:
     required_fields:
       - email
       - name
+  - name: check_exposure_meta_matches_schema
+    json_schema:
+      properties:
+        maturity:
+          enum:
+            - high
+            - medium
+            - low
+      required:
+        - maturity
+        - owner
 
   # Lineage
   - name: check_lineage_permitted_upstream_models
@@ -123,6 +134,13 @@ manifest_checks:
   - name: check_macro_is_used
   - name: check_macro_max_number_of_arguments
   - name: check_macro_max_number_of_lines
+  - name: check_macro_meta_matches_schema
+    json_schema:
+      properties:
+        owner:
+          type: string
+      required:
+        - owner
   - name: check_macro_name_matches_file_name
   - name: check_macro_names
     include: ^macros/
@@ -275,6 +293,15 @@ manifest_checks:
   - name: check_model_max_number_of_lines
   - name: check_model_max_upstream_dependencies
     max_upstream_nodes: 5
+  - name: check_model_meta_matches_schema
+    json_schema:
+      properties:
+        maturity:
+          enum:
+            - experimental
+            - gold
+            - lead
+            - lithium
   - name: check_model_min_downstream_models
     include: ^models/staging # Marts are the final layer; several intermediate models in this test project are deliberately unreferenced
   - name: check_model_number_of_grants
@@ -314,6 +341,13 @@ manifest_checks:
     keys:
       - owner
   # - name: check_seed_has_unit_tests
+  - name: check_seed_meta_matches_schema
+    json_schema:
+      properties:
+        owner:
+          type: string
+      required:
+        - owner
   - name: check_seed_names
     include: ^seeds
     seed_name_pattern: ^raw_
@@ -332,6 +366,17 @@ manifest_checks:
     tags:
       - payment
   - name: check_snapshot_has_unique_key
+  - name: check_snapshot_meta_matches_schema
+    json_schema:
+      properties:
+        maturity:
+          enum:
+            - high
+            - medium
+            - low
+      required:
+        - maturity
+        - owner
   - name: check_snapshot_names
     include: snapshots/snapshot_orders.sql
     snapshot_name_pattern: ^snapshot_
@@ -361,6 +406,18 @@ manifest_checks:
     min_number_of_tests: 1
     include: ^models/staging/crm
   - name: check_source_loader_populated
+  - name: check_source_meta_matches_schema
+    json_schema:
+      properties:
+        contact:
+          type: object
+          required:
+            - email
+            - slack
+          properties:
+            email:
+              type: string
+              format: email
   - name: check_source_min_downstream_models
     include: ^models/staging/crm  # sources_that_dont_really_exist are intentionally orphaned fixtures
   - name: check_source_names
@@ -391,6 +448,11 @@ manifest_checks:
       - critical
   - name: check_test_has_where_config
     include: ^models/intermediate/test_cases
+  - name: check_test_meta_matches_schema
+    include: ^tests/
+    json_schema:
+      required:
+        - owner
 
   # Unit tests
   - name: check_unit_test_coverage
