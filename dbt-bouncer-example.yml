@@ -245,6 +245,24 @@ manifest_checks:
       - primary_key
   - name: check_model_has_contracts_enforced
     include: ^models/marts
+  # dbt-databricks only: the example project has no `databricks_tags`.
+  # List form: each tag is matched against keys and values alike.
+  # - name: check_model_has_databricks_tags
+  #   databricks_tags:
+  #     - pii
+  #     - gdpr
+  # Dict form: at least one key must be present, and each present key must
+  # have one of its allowed values.
+  # - name: check_model_has_databricks_tags
+  #   criteria: any
+  #   databricks_tags:
+  #     data_classification:
+  #       - public
+  #       - internal
+  #       - pii
+  #     pii:
+  #       - name
+  #       - email
   - name: check_model_has_exposure
     include: ^models/marts/finance
     exclude: ^models/marts/finance/customers_v[12].sql
@@ -268,32 +286,6 @@ manifest_checks:
     include: ^models/staging/crm
     tags:
       - crm
-  # Form 1 — flat list: presence check. Each entry is matched against BOTH
-  # the keys and the values of the model's databricks_tags, so `- pii`
-  # matches both `["pii"]` and `{"data_classification": "pii"}`.
-  - name: check_model_has_databricks_tags
-    databricks_tags:
-      - pii
-
-      - gdpr
-
-  # Form 2 — dict: key presence + allowed values per key.
-  # `criteria: any` means the value just has to be ONE of the allowed values;
-  # use `all`/`one` with the same semantics as check_model_has_tags.
-  # Here: data_classification in [public, internal, pii], pii in [name, email].
-  - name: check_model_has_databricks_tags
-    criteria: any
-    databricks_tags:
-      data_classification:
-        - public
-
-        - internal
-
-        - pii
-      pii:
-        - name
-
-        - email
   - name: check_model_has_tests_by_name
     test_names:
       - not_null

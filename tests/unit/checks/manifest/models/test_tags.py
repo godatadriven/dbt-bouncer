@@ -188,7 +188,7 @@ class TestCheckModelHasDatabricksTags:
     @pytest.mark.parametrize(
         ("databricks_tags", "criteria", "model", "check_fn"),
         [
-            # flat reference list, dict tags on the model: matches a key
+            # List reference: each tag is matched against keys and values.
             pytest.param(
                 ["data_classification"],
                 "all",
@@ -196,7 +196,6 @@ class TestCheckModelHasDatabricksTags:
                 check_passes,
                 id="list_ref_matches_key",
             ),
-            # flat reference list, dict tags on the model: matches a value
             pytest.param(
                 ["pii"],
                 "all",
@@ -204,7 +203,13 @@ class TestCheckModelHasDatabricksTags:
                 check_passes,
                 id="list_ref_matches_value",
             ),
-            # flat reference list, list tags on the model (values only, like dbt tags)
+            pytest.param(
+                ["email"],
+                "all",
+                {"config": {"databricks_tags": {"pii": ["name", "email"]}}},
+                check_passes,
+                id="list_ref_matches_list_value",
+            ),
             pytest.param(
                 ["pii", "gdpr"],
                 "all",
@@ -215,52 +220,53 @@ class TestCheckModelHasDatabricksTags:
             pytest.param(
                 ["pii"],
                 "all",
+                {"config": {"databricks_tags": "pii"}},
+                check_passes,
+                id="list_ref_matches_string_tag",
+            ),
+            pytest.param(
+                ["pii", "gdpr"],
+                "any",
+                {"config": {"databricks_tags": ["gdpr"]}},
+                check_passes,
+                id="list_ref_any",
+            ),
+            pytest.param(
+                ["pii", "gdpr"],
+                "one",
+                {"config": {"databricks_tags": ["pii", "gdpr"]}},
+                check_fails,
+                id="list_ref_one_with_two_present",
+            ),
+            pytest.param(
+                ["pii"],
+                "all",
                 {"config": {"databricks_tags": {"data_classification": "public"}}},
                 check_fails,
                 id="list_ref_missing",
             ),
-            # dict reference: key present and value allowed
             pytest.param(
-                {"data_classification": ["public", "internal", "pii"]},
-                "any",
-                {"config": {"databricks_tags": {"data_classification": "pii"}}},
-                check_passes,
-                id="dict_ref_allowed_value_any",
+                ["pii"],
+                "all",
+                {},
+                check_fails,
+                id="list_ref_no_databricks_tags",
             ),
+            # Dict reference: `criteria` governs keys, and each present key's
+            # value must be one of its allowed values.
             pytest.param(
                 {"data_classification": ["public", "internal", "pii"]},
                 "all",
                 {"config": {"databricks_tags": {"data_classification": "pii"}}},
-                check_fails,
-                id="dict_ref_value_fails_criteria_all",
-            ),
-            pytest.param(
-                {"pii": ["name", "email"]},
-                "any",
-                {"config": {"databricks_tags": {"pii": "email"}}},
                 check_passes,
-                id="dict_ref_pii_email_allowed_any",
+                id="dict_ref_allowed_value",
             ),
             pytest.param(
-                {"pii": ["name", "email"]},
-                "one",
-                {"config": {"databricks_tags": {"pii": "email"}}},
-                check_passes,
-                id="dict_ref_pii_email_allowed_one",
-            ),
-            pytest.param(
-                {"pii": ["name", "email"]},
-                "any",
-                {"config": {"databricks_tags": {"pii": "phone"}}},
-                check_fails,
-                id="dict_ref_disallowed_value",
-            ),
-            pytest.param(
-                {"pii": ["name", "email"]},
+                {"data_classification": "pii"},
                 "all",
-                {"config": {"databricks_tags": {"pii": ["name", "email"]}}},
+                {"config": {"databricks_tags": {"data_classification": "pii"}}},
                 check_passes,
-                id="dict_ref_list_value_satisfies_all",
+                id="dict_ref_single_allowed_value",
             ),
             pytest.param(
                 {"data_classification": "pii"},
@@ -270,18 +276,74 @@ class TestCheckModelHasDatabricksTags:
                 id="dict_ref_single_allowed_value_mismatch",
             ),
             pytest.param(
+                {"pii": ["name", "email"]},
+                "all",
+                {"config": {"databricks_tags": {"pii": "phone"}}},
+                check_fails,
+                id="dict_ref_disallowed_value",
+            ),
+            pytest.param(
+                {"pii": ["name", "email"]},
+                "all",
+                {"config": {"databricks_tags": {"pii": ["name", "email"]}}},
+                check_passes,
+                id="dict_ref_list_value_allowed",
+            ),
+            pytest.param(
+                {"pii": ["name", "email"]},
+                "all",
+                {"config": {"databricks_tags": {"pii": ["name", "phone"]}}},
+                check_fails,
+                id="dict_ref_list_value_partly_disallowed",
+            ),
+            pytest.param(
+                {"data_classification": ["pii"], "pii": ["name", "email"]},
+                "any",
+                {"config": {"databricks_tags": {"data_classification": "pii"}}},
+                check_passes,
+                id="dict_ref_any_one_key_present",
+            ),
+            pytest.param(
+                {"data_classification": ["pii"], "pii": ["name", "email"]},
+                "any",
+                {"config": {"databricks_tags": {"data_classification": "public"}}},
+                check_fails,
+                id="dict_ref_any_present_key_disallowed_value",
+            ),
+            pytest.param(
+                {"data_classification": ["pii"], "pii": ["name", "email"]},
+                "all",
+                {"config": {"databricks_tags": {"data_classification": "pii"}}},
+                check_fails,
+                id="dict_ref_all_missing_key",
+            ),
+            pytest.param(
+                {"data_classification": ["pii"], "pii": ["name", "email"]},
+                "one",
+                {
+                    "config": {
+                        "databricks_tags": {
+                            "data_classification": "pii",
+                            "pii": "email",
+                        }
+                    }
+                },
+                check_fails,
+                id="dict_ref_one_with_two_keys_present",
+            ),
+            pytest.param(
                 {"data_classification": ["pii"]},
                 "all",
-                {"config": {"databricks_tags": {"team": "data_platform"}}},
+                {"config": {"databricks_tags": ["data_classification", "pii"]}},
                 check_fails,
-                id="dict_ref_missing_key",
+                id="dict_ref_list_tags_on_model",
             ),
             pytest.param(
                 {"data_classification": ["pii"]},
                 "all",
                 {},
                 check_fails,
-                id="no_databricks_tags_at_all",
+                id="dict_ref_no_databricks_tags",
             ),
         ],
     )
@@ -294,3 +356,19 @@ class TestCheckModelHasDatabricksTags:
             databricks_tags=databricks_tags,
             criteria=criteria,
         )
+
+    @pytest.mark.parametrize(
+        "databricks_tags",
+        [
+            pytest.param([], id="empty_list"),
+            pytest.param({}, id="empty_dict"),
+            pytest.param({"pii": []}, id="empty_allowed_values"),
+        ],
+    )
+    def test_empty_reference_rejected(self, databricks_tags):
+        with pytest.raises(ValueError, match="at least 1 item"):
+            check_passes(
+                "check_model_has_databricks_tags",
+                model={"config": {"databricks_tags": {"pii": "email"}}},
+                databricks_tags=databricks_tags,
+            )

@@ -40,7 +40,7 @@ dbt-bouncer list --group manifest_checks
 | `LI` | Lineage | `manifest_checks` | 4 |
 | `MA` | Macros | `manifest_checks` | 11 |
 | `ME` | Metadata | `manifest_checks` | 1 |
-| `MO` | Models | `manifest_checks` | 60 |
+| `MO` | Models | `manifest_checks` | 61 |
 | `RR` | Run results | `run_results_checks` | 2 |
 | `SE` | Seeds | `manifest_checks` | 7 |
 | `SM` | Semantic models | `manifest_checks` | 1 |
@@ -186,6 +186,7 @@ dbt-bouncer list --group manifest_checks
 | `MO058` | `check_model_alias` | Models must have an explicit alias and/or an alias that matches the supplied regex. |
 | `MO059` | `check_model_has_group` | Models must be assigned to a group. |
 | `MO060` | `check_model_meta_matches_schema` | The `meta` config for models must match the specified JSON Schema. |
+| `MO061` | `check_model_has_databricks_tags` | Models must have the specified Databricks tags (`databricks_tags`). |
 
 ## Run results (`RR`)
 
