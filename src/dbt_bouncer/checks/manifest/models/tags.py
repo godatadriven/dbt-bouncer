@@ -24,11 +24,12 @@ def _criteria_satisfied(
     """
     required = list(required)
     matched = sum(item in present for item in required)
-    if criteria == Criteria.ALL:
-        return matched == len(required)
-    if criteria == Criteria.ANY:
-        return matched >= 1
-    return matched == 1
+    # A new `Criteria` member raises `KeyError` here rather than passing silently.
+    return {
+        Criteria.ALL: matched == len(required),
+        Criteria.ANY: matched >= 1,
+        Criteria.ONE: matched == 1,
+    }[criteria]
 
 
 def _disallowed_databricks_tag_values(

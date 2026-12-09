@@ -320,6 +320,13 @@ class TestCheckModelHasDatabricksTags:
             pytest.param(
                 {"data_classification": ["pii"], "pii": ["name", "email"]},
                 "one",
+                {"config": {"databricks_tags": {"data_classification": "pii"}}},
+                check_passes,
+                id="dict_ref_one_with_one_key_present",
+            ),
+            pytest.param(
+                {"data_classification": ["pii"], "pii": ["name", "email"]},
+                "one",
                 {
                     "config": {
                         "databricks_tags": {
