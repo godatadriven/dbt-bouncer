@@ -245,6 +245,24 @@ manifest_checks:
       - primary_key
   - name: check_model_has_contracts_enforced
     include: ^models/marts
+  # dbt-databricks only: the example project has no `databricks_tags`.
+  # List form: each tag is matched against keys and values alike.
+  # - name: check_model_has_databricks_tags
+  #   databricks_tags:
+  #     - pii
+  #     - gdpr
+  # Dict form: at least one key must be present, and each present key must
+  # have one of its allowed values.
+  # - name: check_model_has_databricks_tags
+  #   criteria: any
+  #   databricks_tags:
+  #     data_classification:
+  #       - public
+  #       - internal
+  #       - pii
+  #     pii:
+  #       - name
+  #       - email
   - name: check_model_has_exposure
     include: ^models/marts/finance
     exclude: ^models/marts/finance/customers_v[12].sql

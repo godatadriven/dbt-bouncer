@@ -8491,6 +8491,163 @@
       "title": "CheckModelHasContractsEnforced",
       "type": "object"
     },
+    "CheckModelHasDatabricksTags": {
+      "additionalProperties": false,
+      "description": "Models must have the specified Databricks tags (`databricks_tags`).\n\nOnly applicable when using the Databricks adapter, as `databricks_tags` is a Databricks-specific model config. See the [dbt-databricks configs](https://docs.getdbt.com/reference/resource-configs/databricks-configs).\n\n!!! info \"Rationale\"\n\n    `databricks_tags` are applied as governed tags in Unity Catalog (e.g. `{\"data_classification\": \"pii\"}`), where they drive masking and access. Unlike dbt's own `tags` (values only), `databricks_tags` can be a flat list of values or a dict of key-value pairs. Restricting which tags, and which values per key, are allowed keeps tag usage consistent and auditable across the project.\n\nParameters:\n    criteria (Literal[\"all\", \"any\", \"one\"]): Whether the model must have any, all, or exactly one of the specified tags (list form) or tag keys (dict form). Default: `all`.\n    databricks_tags (list[str] | dict[str, str | list[str]]): Either a list of tags, each matched against both the keys and the values of the model's `databricks_tags`, or a dict that maps a tag key to an allowed value or list of allowed values (e.g. `pii: [name, email]`). In dict form, the model's `databricks_tags` must be key-value pairs, and the value of every listed key present on the model must be one of the allowed values.\n\nReceives:\n    model (ModelNode): The ModelNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the model path. Model paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the model path. Only model paths that match any pattern will be checked.\n    language (Literal[\"python\", \"sql\"] | None): Limit check to models written in the specified language.\n    materialization (Literal[\"dynamic_table\", \"ephemeral\", \"incremental\", \"materialized_view\", \"table\", \"view\"] | None): Limit check to models with the specified materialization.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        # List form: each tag is matched against keys and values alike.\n        - name: check_model_has_databricks_tags\n          databricks_tags:\n            - pii\n            - gdpr\n        # Dict form: at least one key must be present, and each present\n        # key must have one of its allowed values.\n        - name: check_model_has_databricks_tags\n          criteria: any\n          databricks_tags:\n            data_classification:\n              - public\n              - internal\n            pii:\n              - name\n              - email\n    ```",
+      "properties": {
+        "code": {
+          "const": "MO061",
+          "default": "MO061",
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what the check does and why it is implemented.",
+          "title": "Description"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to exclude. A list matches if any pattern matches.",
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to include. A list matches if any pattern matches.",
+          "title": "Include"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelLanguage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models written in the specified language."
+        },
+        "materialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Materialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models with the specified materialization."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dbt-style node selector limiting which resources the check runs against (e.g. 'tag:finance', '+orders', 'stg_*,tag:critical').",
+          "title": "Selector"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckSeverity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "error",
+          "description": "Severity of the check, one of 'error' or 'warn'."
+        },
+        "name": {
+          "const": "check_model_has_databricks_tags",
+          "default": "check_model_has_databricks_tags",
+          "title": "Name",
+          "type": "string"
+        },
+        "criteria": {
+          "$ref": "#/$defs/Criteria",
+          "default": "all"
+        },
+        "databricks_tags": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                ]
+              },
+              "minProperties": 1,
+              "type": "object"
+            }
+          ],
+          "title": "Databricks Tags"
+        }
+      },
+      "required": [
+        "databricks_tags"
+      ],
+      "title": "CheckModelHasDatabricksTags",
+      "type": "object"
+    },
     "CheckModelHasExposure": {
       "additionalProperties": false,
       "description": "Models must have an exposure.\n\n!!! info \"Rationale\"\n\n    Exposures declare how dbt models are consumed by downstream tools such as dashboards, ML pipelines, or applications. Requiring mart models to be referenced in at least one exposure ensures that every curated output has a known consumer, making it easier to assess the impact of changes and avoid maintaining unused models.\n\nReceives:\n    exposures (list[ExposureNode]):  List of ExposureNode objects parsed from `manifest.json`.\n    model (ModelNode): The ModelNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the model path. Model paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the model path. Only model paths that match any pattern will be checked.\n    language (Literal[\"python\", \"sql\"] | None): Limit check to models written in the specified language.\n    materialization (Literal[\"dynamic_table\", \"ephemeral\", \"incremental\", \"materialized_view\", \"table\", \"view\"] | None): Limit check to models with the specified materialization.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_model_has_exposure\n          description: Ensure all marts are part of an exposure.\n          include: ^models/marts\n    ```",
@@ -18992,6 +19149,7 @@
             "check_model_hard_coded_references": "#/$defs/CheckModelHardCodedReferences",
             "check_model_has_constraints": "#/$defs/CheckModelHasConstraints",
             "check_model_has_contracts_enforced": "#/$defs/CheckModelHasContractsEnforced",
+            "check_model_has_databricks_tags": "#/$defs/CheckModelHasDatabricksTags",
             "check_model_has_exposure": "#/$defs/CheckModelHasExposure",
             "check_model_has_group": "#/$defs/CheckModelHasGroup",
             "check_model_has_labels_keys": "#/$defs/CheckModelHasLabelsKeys",
@@ -19224,6 +19382,9 @@
           },
           {
             "$ref": "#/$defs/CheckModelHasContractsEnforced"
+          },
+          {
+            "$ref": "#/$defs/CheckModelHasDatabricksTags"
           },
           {
             "$ref": "#/$defs/CheckModelHasExposure"
