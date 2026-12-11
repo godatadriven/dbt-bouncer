@@ -103,7 +103,25 @@
               - name: Build whl
                 run: uv build --out-dir dist_pypi
 
+              # Attestation signing calls the Sigstore transparency log (Rekor), which
+              # occasionally returns HTTP 500. Retry once after a pause.
               - name: Publish package distributions to PyPI
+                id: publish-pypi
+                continue-on-error: true
+                uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+                with:
+                  packages-dir: dist_pypi/
+                  skip-existing: true
+
+              # The action refuses to run if attestations from a partial attempt exist.
+              - name: Remove partial attestations before retry
+                if: steps.publish-pypi.outcome == 'failure'
+                run: |
+                  rm -f dist_pypi/*.publish.attestation
+                  sleep 60
+
+              - name: Publish package distributions to PyPI (retry)
+                if: steps.publish-pypi.outcome == 'failure'
                 uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
                 with:
                   packages-dir: dist_pypi/
