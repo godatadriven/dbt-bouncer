@@ -4,11 +4,11 @@ import re
 from pathlib import Path
 from unittest.mock import MagicMock
 
-import orjson
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from dbt_bouncer import json_utils
 from dbt_bouncer.artifact_parsers.parser import (
     DictProxy,
     ListProxy,
@@ -157,7 +157,7 @@ def _run_results_bouncer_config() -> MagicMock:
 def _write_minimal_manifest(directory: Path) -> None:
     """Write a manifest with one exposure and one unit test in `my_project`."""
     (directory / "manifest.json").write_bytes(
-        orjson.dumps(
+        json_utils.dumps(
             {
                 "exposures": {
                     "exposure.my_project.dashboard": {
@@ -189,7 +189,7 @@ def test_parse_run_results_resolves_file_paths_per_resource_type(tmp_path):
     """Run results resolve paths from exposures and unit tests, and skip other packages."""
     _write_minimal_manifest(tmp_path)
     (tmp_path / "run_results.json").write_bytes(
-        orjson.dumps(
+        json_utils.dumps(
             {
                 "results": [
                     {"unique_id": "exposure.my_project.dashboard"},
@@ -220,7 +220,7 @@ def _manifest_with_group_owner(owner: dict) -> dict:
         The manifest dict, ready for `wrap_dict`.
 
     """
-    manifest = orjson.loads(Path("dbt_project/target/manifest.json").read_bytes())
+    manifest = json_utils.loads(Path("dbt_project/target/manifest.json").read_bytes())
     manifest["groups"] = {
         "group.dbt_bouncer_test_project.analytics_engineering": {
             "name": "analytics_engineering",
@@ -392,13 +392,13 @@ def test_parse_catalog_filters_nodes_on_package_segment(tmp_path):
     (tmp_path / "manifest.json").write_bytes(
         (target_dir / "manifest.json").read_bytes()
     )
-    catalog = orjson.loads((target_dir / "catalog.json").read_bytes())
+    catalog = json_utils.loads((target_dir / "catalog.json").read_bytes())
     versioned_id = "model.dbt_bouncer_test_project.customers.v1"
     assert versioned_id in catalog["nodes"]
     # A versioned model in another package, named after this project.
     foreign_id = "model.other_package.dbt_bouncer_test_project.v1"
     catalog["nodes"][foreign_id] = catalog["nodes"][versioned_id]
-    (tmp_path / "catalog.json").write_bytes(orjson.dumps(catalog))
+    (tmp_path / "catalog.json").write_bytes(json_utils.dumps(catalog))
 
     parsed = parse_dbt_artifacts(_bouncer_config(catalog=True), tmp_path)
 

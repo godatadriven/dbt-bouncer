@@ -9,9 +9,9 @@ import logging
 from pathlib import Path
 from types import SimpleNamespace
 
-import orjson
 import pytest
 
+from dbt_bouncer import json_utils
 from dbt_bouncer.configuration_file.validator import (
     _CONF_CACHE_FORMAT_VERSION,
     _base_field_names,
@@ -66,7 +66,7 @@ class TestLoadCachedConf:
     def test_format_version_mismatch_returns_none(self, tmp_path, version):
         """A payload written by a different cache format is ignored."""
         cache_path = tmp_path / "conf.json"
-        cache_path.write_bytes(orjson.dumps(_payload(version=version)))
+        cache_path.write_bytes(json_utils.dumps(_payload(version=version)))
 
         assert _load_cached_conf(cache_path, set(), None) is None
 
@@ -74,7 +74,7 @@ class TestLoadCachedConf:
         """A cached check whose class is not in the loaded set yields a rebuild instead of a partial config."""
         cache_path = tmp_path / "conf.json"
         cache_path.write_bytes(
-            orjson.dumps(
+            json_utils.dumps(
                 _payload(
                     checks={
                         "manifest_checks": [
@@ -105,7 +105,7 @@ class TestWriteCachedConf:
     """Tests for `_write_cached_conf`, which must never raise into the caller."""
 
     def test_unserialisable_field_is_skipped(self, caplog, tmp_path):
-        """A base field orjson cannot encode skips the write rather than raising."""
+        """A base field with no JSON form skips the write rather than raising."""
         cache_path = tmp_path / "conf.json"
         config = SimpleNamespace(**{_base_field_names()[0]: object()})
 
@@ -135,7 +135,7 @@ class TestWriteCachedConf:
         _write_cached_conf(cache_path, SimpleNamespace())
 
         assert cache_path.exists()
-        written = orjson.loads(cache_path.read_bytes())
+        written = json_utils.loads(cache_path.read_bytes())
         assert written["v"] == _CONF_CACHE_FORMAT_VERSION
         assert _load_cached_conf(cache_path, set(), None) is not None
 

@@ -4,11 +4,11 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-import orjson
 import pytest
 import yaml
 from hypothesis import HealthCheck, settings
 
+from dbt_bouncer import json_utils
 from dbt_bouncer.artifact_parsers.parser import wrap_dict
 
 _HYPOTHESIS_COMMON_SETTINGS = {
@@ -106,7 +106,7 @@ def _clear_module_caches():
 @pytest.fixture(scope="session")
 def manifest_obj():
     manifest_json_path = Path("dbt_project") / "target/manifest.json"
-    manifest_data = orjson.loads(manifest_json_path.read_bytes())
+    manifest_data = json_utils.loads(manifest_json_path.read_bytes())
     return SimpleNamespace(manifest=wrap_dict(manifest_data))
 
 

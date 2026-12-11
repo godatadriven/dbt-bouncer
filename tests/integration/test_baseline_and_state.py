@@ -2,8 +2,7 @@
 
 from pathlib import PurePath
 
-import orjson
-
+from dbt_bouncer import json_utils
 from dbt_bouncer.enums import ExitCode
 from dbt_bouncer.main import app
 from tests.integration.constants import DBT_112_TARGET, FAILING_CHECK
@@ -25,7 +24,7 @@ def test_baseline_then_run_suppresses_all(cli_runner, tmp_path, write_checks_con
         ],
     )
     assert result.exit_code == ExitCode.SUCCESS, result.output
-    document = orjson.loads(baseline_file.read_bytes())
+    document = json_utils.loads(baseline_file.read_bytes())
     assert len(document["failures"]) > 0
 
     run_result = cli_runner.invoke(

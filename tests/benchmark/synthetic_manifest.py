@@ -29,9 +29,9 @@ from pathlib import (
 )
 from typing import Annotated, Any
 
-import orjson
 import typer
 
+from dbt_bouncer import json_utils
 from dbt_bouncer.testing import (
     _DEFAULT_CATALOG_NODE,
     _DEFAULT_CATALOG_SOURCE,
@@ -617,12 +617,14 @@ def write_artifacts(
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest = build_manifest(n_models, package_name=package_name)
     manifest_path = out_dir / "manifest.json"
-    manifest_path.write_bytes(orjson.dumps(manifest))
+    manifest_path.write_bytes(json_utils.dumps(manifest))
     if with_catalog:
-        (out_dir / "catalog.json").write_bytes(orjson.dumps(build_catalog(manifest)))
+        (out_dir / "catalog.json").write_bytes(
+            json_utils.dumps(build_catalog(manifest))
+        )
     if with_run_results:
         (out_dir / "run_results.json").write_bytes(
-            orjson.dumps(build_run_results(manifest))
+            json_utils.dumps(build_run_results(manifest))
         )
     return manifest_path
 
