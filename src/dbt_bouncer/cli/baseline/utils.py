@@ -49,8 +49,7 @@ def write_baseline(
         int: The number of failures written to the baseline.
 
     """
-    import orjson
-
+    from dbt_bouncer import json_utils
     from dbt_bouncer.enums import CheckOutcome
     from dbt_bouncer.regression import build_baseline
     from dbt_bouncer.runner import collect_failures
@@ -82,7 +81,7 @@ def write_baseline(
 
     target = output_file or Path(DEFAULT_BASELINE_FILE)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(orjson.dumps(document, option=orjson.OPT_INDENT_2))
+    target.write_bytes(json_utils.dumps(document, indent=2))
     logging.info(f"Wrote baseline to `{target}`.")
 
     return len(document["failures"])

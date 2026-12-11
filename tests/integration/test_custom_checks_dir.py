@@ -14,9 +14,9 @@ names it, `dbt-bouncer run`, and the resulting exit code.
 
 from pathlib import Path, PurePath
 
-import orjson
 import pytest
 
+from dbt_bouncer import json_utils
 from dbt_bouncer.enums import ExitCode
 from dbt_bouncer.main import app
 from tests.integration.constants import DBT_112_TARGET, strip_ansi
@@ -378,7 +378,7 @@ def test_baseline_does_not_record_a_crashing_check(
     )
 
     assert result.exit_code == ExitCode.SUCCESS, result.output
-    assert orjson.loads(baseline_file.read_bytes())["failures"] == []
+    assert json_utils.loads(baseline_file.read_bytes())["failures"] == []
     assert "were not recorded in the baseline" in caplog.text
 
 

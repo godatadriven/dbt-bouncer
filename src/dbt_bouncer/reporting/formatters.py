@@ -7,8 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-import orjson
-
+from dbt_bouncer import json_utils
 from dbt_bouncer.enums import CheckOutcome, CheckSeverity, OutputFormat
 
 _COMPOUND_EXTENSION_TO_FORMAT: dict[tuple[str, str], OutputFormat] = {
@@ -71,7 +70,7 @@ def _format_results(results: list[dict[str, Any]], output_format: str) -> bytes:
         case "gitlab":
             return _format_gitlab(results)
         case "json":
-            return orjson.dumps(results)
+            return json_utils.dumps(results)
         case "junit":
             return _format_junit(results)
         case "sarif":
@@ -148,7 +147,7 @@ def _format_gitlab(results: list[dict[str, Any]]) -> bytes:
                 "location": {"path": path, "lines": {"begin": 1}},
             }
         )
-    return orjson.dumps(findings, option=orjson.OPT_INDENT_2)
+    return json_utils.dumps(findings, indent=2)
 
 
 @lru_cache(maxsize=1)
@@ -286,7 +285,7 @@ def _format_sarif(results: list[dict[str, Any]]) -> bytes:
             },
         ],
     }
-    return orjson.dumps(sarif, option=orjson.OPT_INDENT_2)
+    return json_utils.dumps(sarif, indent=2)
 
 
 def _format_tap(results: list[dict[str, Any]]) -> bytes:

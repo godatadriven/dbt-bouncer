@@ -190,10 +190,11 @@ def _meta_schema_validator(schema_json: bytes) -> "Validator":
         Validator: A validator for the schema, with ``format`` asserted.
 
     """
-    import orjson
     from jsonschema import Draft202012Validator, FormatChecker, validators
 
-    schema = orjson.loads(schema_json)
+    from dbt_bouncer import json_utils
+
+    schema = json_utils.loads(schema_json)
     validator_cls = validators.validator_for(schema, default=Draft202012Validator)
     return validator_cls(schema, format_checker=FormatChecker())
 
@@ -218,11 +219,9 @@ def find_meta_schema_failure(
             listing every error sorted by path, or None when ``meta`` matches.
 
     """
-    import orjson
+    from dbt_bouncer import json_utils
 
-    validator = _meta_schema_validator(
-        orjson.dumps(schema, option=orjson.OPT_NON_STR_KEYS | orjson.OPT_SORT_KEYS)
-    )
+    validator = _meta_schema_validator(json_utils.dumps_sorted(schema))
     errors = sorted(
         validator.iter_errors(
             {k: v for k, v in (meta_config or {}).items() if k != "dbt-bouncer"}
@@ -730,7 +729,7 @@ def compute_conf_cache_key(
         str: 16-character hex digest used to name the cache file.
 
     """
-    import orjson
+    from dbt_bouncer import json_utils
 
     h = hashlib.sha256(version_str.encode())
 
@@ -742,7 +741,7 @@ def compute_conf_cache_key(
     for name in _check_entry_point_names():
         h.update(name.encode())
 
-    h.update(orjson.dumps(config_file_contents, option=orjson.OPT_SORT_KEYS))
+    h.update(json_utils.dumps_sorted(config_file_contents))
 
     for cat in sorted(check_categories):
         h.update(cat.encode())
@@ -785,8 +784,7 @@ def _get_check_module_map_cached(
         dict[str, dict[str, str]]: The cached mapping.
 
     """
-    import orjson
-
+    from dbt_bouncer import json_utils
     from dbt_bouncer.version import version
 
     ver = version()
@@ -796,15 +794,15 @@ def _get_check_module_map_cached(
 
     if cache_file.exists():
         try:
-            return orjson.loads(cache_file.read_bytes())
-        except (orjson.JSONDecodeError, OSError):
+            return json_utils.loads(cache_file.read_bytes())
+        except (OSError, ValueError):
             logging.debug("Check registry cache corrupted, rebuilding.", exc_info=True)
 
     mapping = _build_check_module_map()
 
     try:
         cache_dir.mkdir(parents=True, exist_ok=True)
-        cache_file.write_bytes(orjson.dumps(mapping))
+        cache_file.write_bytes(json_utils.dumps(mapping))
         _prune_stale_cache_files(cache_dir, keep=cache_file)
     except OSError:
         pass  # Can't write cache (e.g. read-only filesystem), continue without it

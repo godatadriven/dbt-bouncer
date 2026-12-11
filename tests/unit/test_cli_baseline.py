@@ -4,10 +4,10 @@ import importlib
 import logging
 from pathlib import PurePath
 
-import orjson
 import pytest
 from typer.testing import CliRunner
 
+from dbt_bouncer import json_utils
 from dbt_bouncer.cli.baseline.utils import DEFAULT_BASELINE_FILE, write_baseline
 from dbt_bouncer.enums import CheckOutcome, ExitCode
 from dbt_bouncer.exceptions import DbtBouncerArtifactError, DbtBouncerConfigError
@@ -37,7 +37,7 @@ def test_baseline_records_current_failures(failing_config_file, tmp_path):
     )
 
     assert result.exit_code == ExitCode.SUCCESS, result.output
-    document = orjson.loads(baseline_file.read_bytes())
+    document = json_utils.loads(baseline_file.read_bytes())
     assert document["version"] == 1
     assert len(document["failures"]) > 0
     assert {e["check_name"] for e in document["failures"]} == {"check_model_names"}
@@ -70,7 +70,7 @@ def test_output_file_parent_directory_is_created(
         ExitCode.SUCCESS if command == "baseline" else ExitCode.CHECK_ERRORS
     )
     assert result.exit_code == expected_exit_code, result.output
-    assert orjson.loads(output_file.read_bytes())
+    assert json_utils.loads(output_file.read_bytes())
 
 
 def test_write_baseline_excludes_internal_errors(
@@ -100,7 +100,7 @@ def test_write_baseline_excludes_internal_errors(
     assert count == 1
     assert "1 check(s) raised an unexpected error" in caplog.text
     # Without `output_file`, the baseline goes to the default path.
-    document = orjson.loads((tmp_path / DEFAULT_BASELINE_FILE).read_bytes())
+    document = json_utils.loads((tmp_path / DEFAULT_BASELINE_FILE).read_bytes())
     assert [e["unique_id"] for e in document["failures"]] == ["model.a"]
 
 

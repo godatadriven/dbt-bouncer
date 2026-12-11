@@ -4,10 +4,10 @@ from pathlib import Path, PurePath
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-import orjson
 import pytest
 from typer.testing import CliRunner
 
+from dbt_bouncer import json_utils
 from dbt_bouncer.cli.run.utils import (
     _build_context,
     _pr_comment_key,
@@ -174,7 +174,7 @@ class TestRunWithBaselineAndState:
 
         """
         baseline_file = tmp_path / "baseline.json"
-        baseline_file.write_bytes(orjson.dumps(build_baseline([])))
+        baseline_file.write_bytes(json_utils.dumps(build_baseline([])))
         return baseline_file
 
     @staticmethod

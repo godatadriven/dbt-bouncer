@@ -107,8 +107,6 @@ def build_pyinstaller_command(
         "typer",
         "--hidden-import",
         "yaml",
-        "--hidden-import",
-        "orjson",
     ]
 
     if schema_file.exists():

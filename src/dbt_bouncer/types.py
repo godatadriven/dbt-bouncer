@@ -129,17 +129,18 @@ def validate_json_schema(value: dict[str, Any]) -> dict[str, Any]:
             run stops at config load rather than failing once per resource.
 
     """
-    import orjson
     from jsonschema import Draft202012Validator, validators
     from jsonschema.exceptions import SchemaError
     from referencing import Registry
     from referencing.exceptions import Unresolvable
     from referencing.jsonschema import DRAFT202012, UnknownDialect, specification_with
 
+    from dbt_bouncer import json_utils
+
     # The check serializes the schema to cache its validator, so a value that
     # YAML allows but JSON does not (e.g. `!!binary`) must fail here, not per resource.
     try:
-        orjson.dumps(value, option=orjson.OPT_NON_STR_KEYS)
+        json_utils.dumps_sorted(value)
     except TypeError as e:
         raise ValueError(f"JSON Schema must be JSON-serializable: {e}") from e
     dialect = value.get("$schema")

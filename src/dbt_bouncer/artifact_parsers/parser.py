@@ -1,4 +1,4 @@
-"""Fast artifact parser using orjson + lightweight proxy classes.
+"""Fast artifact parser using pydantic_core JSON + lightweight proxy classes.
 
 Bypasses heavy Pydantic validation by wrapping raw JSON dicts in proxy
 objects that support attribute access, .value (Pydantic enum compat),
@@ -10,8 +10,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
-import orjson
-
+from dbt_bouncer import json_utils
 from dbt_bouncer.artifact_parsers.info_schema import InfoSchema, info_schema_dir
 from dbt_bouncer.exceptions import DbtBouncerArtifactError
 from dbt_bouncer.utils import clean_path_str, get_package_version_number
@@ -130,7 +129,7 @@ class ListProxy(list):
             yield _wrap_value(item)
 
 
-# Exact-type dispatch table for `_wrap_value`. orjson only ever produces plain
+# Exact-type dispatch table for `_wrap_value`. JSON decoding only produces plain
 # `dict`/`list`/`str` (plus primitives), and the proxy classes are deliberately
 # absent, so an already-wrapped value falls straight through.
 _WRAPPERS: dict[type, Any] = {dict: DictProxy, list: ListProxy, str: ProxyStr}
@@ -208,8 +207,8 @@ def _load_json_artifact(path: Path) -> dict[str, Any]:
 
     """
     try:
-        data = orjson.loads(path.read_bytes())
-    except (OSError, orjson.JSONDecodeError) as e:
+        data = json_utils.loads(path.read_bytes())
+    except (OSError, ValueError) as e:
         raise DbtBouncerArtifactError(
             f"Could not read `{path}`: {e}. The file may be truncated or corrupt; regenerate it with dbt."
         ) from e
@@ -224,7 +223,7 @@ def parse_dbt_artifacts(
     bouncer_config: DbtBouncerConfBase,
     dbt_artifacts_dir: Path,
 ) -> ParsedArtifacts:
-    """Parse all dbt artifacts using orjson + proxy, bypassing Pydantic validation.
+    """Parse all dbt artifacts using pydantic_core JSON + proxy, bypassing Pydantic validation.
 
     Returns:
         ParsedArtifacts: Named tuple of lightweight proxy objects.

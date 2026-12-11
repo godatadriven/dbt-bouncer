@@ -8,9 +8,9 @@ import urllib.error
 from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock, patch
 
-import orjson
 import pytest
 
+from dbt_bouncer import json_utils
 from dbt_bouncer.reporting import github_pr_comment
 from dbt_bouncer.reporting.github_pr_comment import (
     build_marker,
@@ -68,7 +68,7 @@ def pr_env(monkeypatch, tmp_path: Path) -> None:
     """Set the GitHub Actions variables of a pull request run."""
     event_file = tmp_path / "event.json"
     event_file.write_bytes(
-        orjson.dumps({"pull_request": {"head": {"sha": "abc123"}, "number": 7}})
+        json_utils.dumps({"pull_request": {"head": {"sha": "abc123"}, "number": 7}})
     )
     monkeypatch.delenv("GH_TOKEN", raising=False)
     monkeypatch.delenv("GITHUB_API_URL", raising=False)
@@ -248,7 +248,7 @@ class TestReadPullRequest:
     def test_non_pull_request_event_skips(self, caplog, monkeypatch, tmp_path):
         """A push event has no pull request to comment on."""
         event_file = tmp_path / "push.json"
-        event_file.write_bytes(orjson.dumps({"ref": "refs/heads/main"}))
+        event_file.write_bytes(json_utils.dumps({"ref": "refs/heads/main"}))
         monkeypatch.setenv("GITHUB_EVENT_PATH", str(event_file))
         fake = FakeGitHub()
 
@@ -294,7 +294,7 @@ class TestGithubRequest:
         request = mock_open.call_args.args[0]
         assert request.get_method() == "POST"
         assert request.get_header("Authorization") == "Bearer secret"
-        assert orjson.loads(request.data) == {"body": "hi"}
+        assert json_utils.loads(request.data) == {"body": "hi"}
 
 
 def test_build_marker_cannot_close_the_html_comment():

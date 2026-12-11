@@ -4,12 +4,12 @@ import csv
 import io
 from pathlib import Path
 
-import orjson
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from junitparser import JUnitXml
 
+from dbt_bouncer import json_utils
 from dbt_bouncer.enums import CheckOutcome, CheckSeverity, OutputFormat
 from dbt_bouncer.reporting.formatters import (
     _format_csv,
@@ -68,7 +68,7 @@ def test_infer_output_format(file_name, expected):
 
 def test_sarif_includes_location_and_logical_location():
     """A result with a file_path gets a physical + logical location."""
-    sarif = orjson.loads(_format_sarif([_failed_result()]))
+    sarif = json_utils.loads(_format_sarif([_failed_result()]))
     entry = sarif["runs"][0]["results"][0]
 
     location = entry["locations"][0]["physicalLocation"]
@@ -84,7 +84,7 @@ def test_sarif_includes_location_and_logical_location():
 def test_sarif_includes_location_for_passing_result():
     """A passing result with a file_path still attaches locations (level="none")."""
     result = _failed_result(outcome=CheckOutcome.SUCCESS)
-    sarif = orjson.loads(_format_sarif([result]))
+    sarif = json_utils.loads(_format_sarif([result]))
     entry = sarif["runs"][0]["results"][0]
 
     assert entry["level"] == "none"
@@ -98,7 +98,7 @@ def test_sarif_includes_location_for_passing_result():
 def test_sarif_omits_location_when_no_file_path():
     """A context-only result (no file_path) omits locations entirely."""
     result = _failed_result(file_path=None, unique_id=None)
-    sarif = orjson.loads(_format_sarif([result]))
+    sarif = json_utils.loads(_format_sarif([result]))
     entry = sarif["runs"][0]["results"][0]
 
     assert "locations" not in entry
@@ -107,7 +107,7 @@ def test_sarif_omits_location_when_no_file_path():
 
 def test_gitlab_reports_failure_at_file_line_1():
     """A failed result becomes a major Code Quality finding on line 1."""
-    (finding,) = orjson.loads(_format_gitlab([_failed_result()]))
+    (finding,) = json_utils.loads(_format_gitlab([_failed_result()]))
 
     assert finding["check_name"] == "check_model_description_populated"
     assert finding["description"] == (
@@ -123,14 +123,14 @@ def test_gitlab_reports_failure_at_file_line_1():
 def test_gitlab_omits_passing_results():
     """Code Quality has no passing state, so passes are left out."""
     assert (
-        orjson.loads(_format_gitlab([_failed_result(outcome=CheckOutcome.SUCCESS)]))
+        json_utils.loads(_format_gitlab([_failed_result(outcome=CheckOutcome.SUCCESS)]))
         == []
     )
 
 
 def test_gitlab_maps_warn_to_minor_and_reports_internal_error():
     """Warn failures are `minor`; a crashed check is still reported."""
-    warn, crashed = orjson.loads(
+    warn, crashed = json_utils.loads(
         _format_gitlab(
             [
                 _failed_result(severity=CheckSeverity.WARN),
@@ -144,7 +144,7 @@ def test_gitlab_maps_warn_to_minor_and_reports_internal_error():
 
 def test_gitlab_falls_back_to_dbt_project_yml_without_file_path():
     """Code Quality requires a path, so context-only results use the project file."""
-    (finding,) = orjson.loads(
+    (finding,) = json_utils.loads(
         _format_gitlab([_failed_result(file_path=None, unique_id=None)])
     )
     assert finding["location"]["path"] == "dbt_project.yml"
@@ -152,7 +152,7 @@ def test_gitlab_falls_back_to_dbt_project_yml_without_file_path():
 
 def test_gitlab_fingerprint_ignores_check_index():
     """Reordering the config must not make every finding look new."""
-    first, reordered, other = orjson.loads(
+    first, reordered, other = json_utils.loads(
         _format_gitlab(
             [
                 _failed_result(),
@@ -201,7 +201,7 @@ def test_junit_marks_internal_error_with_error_element():
 
 def test_sarif_reports_internal_error_at_its_severity():
     """A crashed check is reported, never rendered as `Check passed`."""
-    sarif = orjson.loads(
+    sarif = json_utils.loads(
         _format_sarif(
             [
                 _failed_result(
@@ -276,7 +276,7 @@ class TestFormatterProperties:
         """All formatters preserve result cardinality, field fidelity, and valid syntax under adversarial inputs."""
         # 1. JSON
         json_bytes = _format_results(results, "json")
-        parsed_json = orjson.loads(json_bytes)
+        parsed_json = json_utils.loads(json_bytes)
         assert len(parsed_json) == len(results)
         for item, orig in zip(parsed_json, results, strict=True):
             assert item["check_run_id"] == orig["check_run_id"]
@@ -299,7 +299,7 @@ class TestFormatterProperties:
             assert row["unique_id"] == (orig["unique_id"] or "")
 
         # 3. SARIF
-        sarif = orjson.loads(_format_results(results, "sarif"))
+        sarif = json_utils.loads(_format_results(results, "sarif"))
         sarif_results = sarif["runs"][0]["results"]
         assert len(sarif_results) == len(results)
         for entry, orig in zip(sarif_results, results, strict=True):
@@ -319,7 +319,7 @@ class TestFormatterProperties:
             assert ("logicalLocations" in entry) == bool(orig["unique_id"])
 
         # 3b. GitLab Code Quality: only results that did not pass.
-        gitlab = orjson.loads(_format_results(results, "gitlab"))
+        gitlab = json_utils.loads(_format_results(results, "gitlab"))
         non_passing = [r for r in results if r["outcome"] != CheckOutcome.SUCCESS]
         assert len(gitlab) == len(non_passing)
         for finding, orig in zip(gitlab, non_passing, strict=True):

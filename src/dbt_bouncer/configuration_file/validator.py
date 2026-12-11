@@ -753,7 +753,7 @@ def _load_cached_conf(
     if not cache_path.exists():
         return None
 
-    import orjson
+    from dbt_bouncer import json_utils
 
     try:
         raw = cache_path.read_bytes()
@@ -761,8 +761,8 @@ def _load_cached_conf(
         return None
 
     try:
-        payload = orjson.loads(raw)
-    except orjson.JSONDecodeError:
+        payload = json_utils.loads(raw)
+    except ValueError:
         logging.debug("Conf cache unreadable, rebuilding.", exc_info=True)
         return None
 
@@ -823,8 +823,8 @@ def _dump_check_for_cache(check: "BaseCheck") -> dict[str, Any]:
     JSON-compatible primitive validated on the cold path. ``RootModel`` fields
     (e.g. the recursive ``NestedDict``) still go through ``model_dump``, but
     those classes are shared across checks so their serialiser is built once;
-    ``_construct_cached_check`` re-wraps them on load. Any value orjson cannot
-    serialise surfaces as a ``TypeError`` in the caller, which skips the cache
+    ``_construct_cached_check`` re-wraps them on load. Any value that has no JSON
+    form surfaces as a ``ValueError`` in the caller, which skips the cache
     write gracefully.
 
     Returns:
@@ -850,7 +850,7 @@ def _write_cached_conf(cache_path: Path, bouncer_config: "DbtBouncerConfBase") -
     ``cls.model_construct(**data)`` which restores the typed instance without
     re-running validation.
     """
-    import orjson
+    from dbt_bouncer import json_utils
 
     base_fields = {
         name: getattr(bouncer_config, name, None) for name in _base_field_names()
@@ -877,8 +877,8 @@ def _write_cached_conf(cache_path: Path, bouncer_config: "DbtBouncerConfBase") -
     }
 
     try:
-        blob = orjson.dumps(payload)
-    except (TypeError, orjson.JSONEncodeError):
+        blob = json_utils.dumps(payload)
+    except ValueError:
         logging.debug("Conf cache write failed during serialisation.", exc_info=True)
         return
 
@@ -1309,8 +1309,8 @@ def validate_conf(
                 custom_checks_dir=custom_checks_dir,
             )
         except (TypeError, ValueError):
-            # orjson cannot serialise some raw values (e.g. ints beyond 64 bits,
-            # non-string keys); skip the cache and validate uncached.
+            # Some raw values cannot be hashed (e.g. objects with no JSON form,
+            # mixed-type keys); skip the cache and validate uncached.
             logging.debug("Conf cache key unavailable.", exc_info=True)
         else:
             cache_path = get_cache_dir() / f"conf_{ver}_{cache_key}.json"

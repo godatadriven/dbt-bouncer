@@ -99,13 +99,12 @@ def load_baseline(path: Path) -> set[str]:
             unexpected version.
 
     """
-    import orjson
-
+    from dbt_bouncer import json_utils
     from dbt_bouncer.exceptions import DbtBouncerConfigError
 
     try:
-        document = orjson.loads(path.read_bytes())
-    except (FileNotFoundError, orjson.JSONDecodeError) as e:
+        document = json_utils.loads(path.read_bytes())
+    except (FileNotFoundError, ValueError) as e:
         raise DbtBouncerConfigError(
             f"Could not read the baseline file `{path}`: {e}. Generate one with `dbt-bouncer baseline`."
         ) from e
