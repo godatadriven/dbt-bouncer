@@ -79,6 +79,7 @@
 | src/dbt\_bouncer/enums.py                                   |      242 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/exceptions.py                              |        6 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/executor.py                                |       53 |        0 |       16 |        0 |     100% |           |
+| src/dbt\_bouncer/json\_utils.py                             |       37 |        0 |       12 |        0 |     100% |           |
 | src/dbt\_bouncer/main.py                                    |       33 |        0 |        8 |        0 |     100% |           |
 | src/dbt\_bouncer/presets/\_\_init\_\_.py                    |       14 |        0 |        2 |        0 |     100% |           |
 | src/dbt\_bouncer/regression.py                              |       43 |        0 |       12 |        0 |     100% |           |
@@ -94,7 +95,7 @@
 | src/dbt\_bouncer/types.py                                   |       73 |        0 |       24 |        0 |     100% |           |
 | src/dbt\_bouncer/utils.py                                   |      412 |        0 |      156 |        0 |     100% |           |
 | src/dbt\_bouncer/version.py                                 |        2 |        0 |        0 |        0 |     100% |           |
-| **TOTAL**                                                   | **5484** |    **0** | **1862** |    **0** | **100%** |           |
+| **TOTAL**                                                   | **5521** |    **0** | **1874** |    **0** | **100%** |           |
 
 
 ## Setup coverage badge

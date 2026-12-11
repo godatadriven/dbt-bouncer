@@ -67,7 +67,7 @@
             <a id="nextFileLink" class="nav" href="z_d800d525ef543ee0_context_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-09 07:33 +0000
+            created at 2026-12-11 09:43 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -837,7 +837,7 @@
     <p class="run"><span class="n"><a id="t753" href="#t753">753</a></span><span class="t">    <span class="key">if</span> <span class="key">not</span> <span class="nam">cache_path</span><span class="op">.</span><span class="nam">exists</span><span class="op">(</span><span class="op">)</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t754" href="#t754">754</a></span><span class="t">        <span class="key">return</span> <span class="key">None</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t755" href="#t755">755</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t756" href="#t756">756</a></span><span class="t">    <span class="key">import</span> <span class="nam">orjson</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t756" href="#t756">756</a></span><span class="t">    <span class="key">from</span> <span class="nam">dbt_bouncer</span> <span class="key">import</span> <span class="nam">json_utils</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t757" href="#t757">757</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t758" href="#t758">758</a></span><span class="t">    <span class="key">try</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t759" href="#t759">759</a></span><span class="t">        <span class="nam">raw</span> <span class="op">=</span> <span class="nam">cache_path</span><span class="op">.</span><span class="nam">read_bytes</span><span class="op">(</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
@@ -845,8 +845,8 @@
     <p class="run"><span class="n"><a id="t761" href="#t761">761</a></span><span class="t">        <span class="key">return</span> <span class="key">None</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t762" href="#t762">762</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t763" href="#t763">763</a></span><span class="t">    <span class="key">try</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t764" href="#t764">764</a></span><span class="t">        <span class="nam">payload</span> <span class="op">=</span> <span class="nam">orjson</span><span class="op">.</span><span class="nam">loads</span><span class="op">(</span><span class="nam">raw</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t765" href="#t765">765</a></span><span class="t">    <span class="key">except</span> <span class="nam">orjson</span><span class="op">.</span><span class="nam">JSONDecodeError</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t764" href="#t764">764</a></span><span class="t">        <span class="nam">payload</span> <span class="op">=</span> <span class="nam">json_utils</span><span class="op">.</span><span class="nam">loads</span><span class="op">(</span><span class="nam">raw</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t765" href="#t765">765</a></span><span class="t">    <span class="key">except</span> <span class="nam">ValueError</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t766" href="#t766">766</a></span><span class="t">        <span class="nam">logging</span><span class="op">.</span><span class="nam">debug</span><span class="op">(</span><span class="str">&quot;Conf cache unreadable, rebuilding.&quot;</span><span class="op">,</span> <span class="nam">exc_info</span><span class="op">=</span><span class="key">True</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t767" href="#t767">767</a></span><span class="t">        <span class="key">return</span> <span class="key">None</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t768" href="#t768">768</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
@@ -907,8 +907,8 @@
     <p class="pln"><span class="n"><a id="t823" href="#t823">823</a></span><span class="t"><span class="str">    JSON-compatible primitive validated on the cold path. ``RootModel`` fields</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t824" href="#t824">824</a></span><span class="t"><span class="str">    (e.g. the recursive ``NestedDict``) still go through ``model_dump``, but</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t825" href="#t825">825</a></span><span class="t"><span class="str">    those classes are shared across checks so their serialiser is built once;</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t826" href="#t826">826</a></span><span class="t"><span class="str">    ``_construct_cached_check`` re-wraps them on load. Any value orjson cannot</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t827" href="#t827">827</a></span><span class="t"><span class="str">    serialise surfaces as a ``TypeError`` in the caller, which skips the cache</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t826" href="#t826">826</a></span><span class="t"><span class="str">    ``_construct_cached_check`` re-wraps them on load. Any value that has no JSON</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t827" href="#t827">827</a></span><span class="t"><span class="str">    form surfaces as a ``ValueError`` in the caller, which skips the cache</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t828" href="#t828">828</a></span><span class="t"><span class="str">    write gracefully.</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t829" href="#t829">829</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t830" href="#t830">830</a></span><span class="t"><span class="str">    Returns:</span>&nbsp;</span><span class="r"></span></p>
@@ -934,7 +934,7 @@
     <p class="pln"><span class="n"><a id="t850" href="#t850">850</a></span><span class="t"><span class="str">    ``cls.model_construct(**data)`` which restores the typed instance without</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t851" href="#t851">851</a></span><span class="t"><span class="str">    re-running validation.</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t852" href="#t852">852</a></span><span class="t"><span class="str">    &quot;&quot;&quot;</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t853" href="#t853">853</a></span><span class="t">    <span class="key">import</span> <span class="nam">orjson</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t853" href="#t853">853</a></span><span class="t">    <span class="key">from</span> <span class="nam">dbt_bouncer</span> <span class="key">import</span> <span class="nam">json_utils</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t854" href="#t854">854</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t855" href="#t855">855</a></span><span class="t">    <span class="nam">base_fields</span> <span class="op">=</span> <span class="op">{</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t856" href="#t856">856</a></span><span class="t">        <span class="nam">name</span><span class="op">:</span> <span class="nam">getattr</span><span class="op">(</span><span class="nam">bouncer_config</span><span class="op">,</span> <span class="nam">name</span><span class="op">,</span> <span class="key">None</span><span class="op">)</span> <span class="key">for</span> <span class="nam">name</span> <span class="key">in</span> <span class="nam">_base_field_names</span><span class="op">(</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
@@ -961,8 +961,8 @@
     <p class="run run2"><span class="n"><a id="t877" href="#t877">877</a></span><span class="t">    <span class="op">}</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t878" href="#t878">878</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t879" href="#t879">879</a></span><span class="t">    <span class="key">try</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t880" href="#t880">880</a></span><span class="t">        <span class="nam">blob</span> <span class="op">=</span> <span class="nam">orjson</span><span class="op">.</span><span class="nam">dumps</span><span class="op">(</span><span class="nam">payload</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t881" href="#t881">881</a></span><span class="t">    <span class="key">except</span> <span class="op">(</span><span class="nam">TypeError</span><span class="op">,</span> <span class="nam">orjson</span><span class="op">.</span><span class="nam">JSONEncodeError</span><span class="op">)</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t880" href="#t880">880</a></span><span class="t">        <span class="nam">blob</span> <span class="op">=</span> <span class="nam">json_utils</span><span class="op">.</span><span class="nam">dumps</span><span class="op">(</span><span class="nam">payload</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t881" href="#t881">881</a></span><span class="t">    <span class="key">except</span> <span class="nam">ValueError</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t882" href="#t882">882</a></span><span class="t">        <span class="nam">logging</span><span class="op">.</span><span class="nam">debug</span><span class="op">(</span><span class="str">&quot;Conf cache write failed during serialisation.&quot;</span><span class="op">,</span> <span class="nam">exc_info</span><span class="op">=</span><span class="key">True</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t883" href="#t883">883</a></span><span class="t">        <span class="key">return</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t884" href="#t884">884</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
@@ -1393,8 +1393,8 @@
     <p class="run run2"><span class="n"><a id="t1309" href="#t1309">1309</a></span><span class="t">                <span class="nam">custom_checks_dir</span><span class="op">=</span><span class="nam">custom_checks_dir</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t1310" href="#t1310">1310</a></span><span class="t">            <span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t1311" href="#t1311">1311</a></span><span class="t">        <span class="key">except</span> <span class="op">(</span><span class="nam">TypeError</span><span class="op">,</span> <span class="nam">ValueError</span><span class="op">)</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1312" href="#t1312">1312</a></span><span class="t">            <span class="com"># orjson cannot serialise some raw values (e.g. ints beyond 64 bits,</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1313" href="#t1313">1313</a></span><span class="t">            <span class="com"># non-string keys); skip the cache and validate uncached.</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1312" href="#t1312">1312</a></span><span class="t">            <span class="com"># Some raw values cannot be hashed (e.g. objects with no JSON form,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1313" href="#t1313">1313</a></span><span class="t">            <span class="com"># mixed-type keys); skip the cache and validate uncached.</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t1314" href="#t1314">1314</a></span><span class="t">            <span class="nam">logging</span><span class="op">.</span><span class="nam">debug</span><span class="op">(</span><span class="str">&quot;Conf cache key unavailable.&quot;</span><span class="op">,</span> <span class="nam">exc_info</span><span class="op">=</span><span class="key">True</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1315" href="#t1315">1315</a></span><span class="t">        <span class="key">else</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t1316" href="#t1316">1316</a></span><span class="t">            <span class="nam">cache_path</span> <span class="op">=</span> <span class="nam">get_cache_dir</span><span class="op">(</span><span class="op">)</span> <span class="op">/</span> <span class="fst">f&quot;</span><span class="fst">conf_</span><span class="op">{</span><span class="nam">ver</span><span class="op">}</span><span class="fst">_</span><span class="op">{</span><span class="nam">cache_key</span><span class="op">}</span><span class="fst">.json</span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
@@ -1431,7 +1431,7 @@
             <a class="nav" href="z_d800d525ef543ee0_context_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-09 07:33 +0000
+            created at 2026-12-11 09:43 +0000
         </p>
     </div>
 </footer>
