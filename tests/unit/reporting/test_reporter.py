@@ -3,9 +3,9 @@
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
-import orjson
 import pytest
 
+from dbt_bouncer import json_utils
 from dbt_bouncer.enums import CheckOutcome, CheckSeverity
 from dbt_bouncer.reporting.reporter import (
     _DEFAULT_NON_TTY_WIDTH,
@@ -186,7 +186,7 @@ def test_report_results_output_only_failures_includes_internal_errors(tmp_path):
     )
     reporter.report_results(results)
 
-    saved = orjson.loads(output_file.read_bytes())
+    saved = json_utils.loads(output_file.read_bytes())
     assert [r["check_run_id"] for r in saved] == ["check_b:0"]
     assert saved[0]["outcome"] == "internal_error"
 
@@ -230,7 +230,7 @@ def test_report_results_uses_given_format_not_extension(tmp_path):
     reporter = Reporter(output_file=output_file, output_format="json")
     reporter.report_results(results)
 
-    saved = orjson.loads(output_file.read_bytes())
+    saved = json_utils.loads(output_file.read_bytes())
     assert isinstance(saved, list)
     assert saved[0]["check_run_id"] == "check_model_access:0:model.my_model"
 

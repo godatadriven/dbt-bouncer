@@ -222,3 +222,44 @@ class TestCheckTestHasWhereConfig:
             regexp_pattern=regexp_pattern,
             test=test_overrides,
         )
+
+
+_META_SCHEMA = {
+    "required": ["owner"],
+    "properties": {"maturity": {"enum": ["high", "medium", "low"]}},
+}
+
+
+class TestCheckTestMetaMatchesSchema:
+    @pytest.mark.parametrize(
+        ("meta", "check_fn"),
+        [
+            pytest.param(
+                {"maturity": "high", "owner": "Finance"},
+                check_passes,
+                id="matches",
+            ),
+            pytest.param({"owner": "Finance"}, check_passes, id="optional_key_absent"),
+            pytest.param(
+                {"maturity": "unknown", "owner": "Finance"},
+                check_fails,
+                id="value_not_in_enum",
+            ),
+            pytest.param({"maturity": "high"}, check_fails, id="required_key_missing"),
+            pytest.param(None, check_fails, id="meta_none_is_empty"),
+        ],
+    )
+    def test_check_test_meta_matches_schema(self, meta, check_fn):
+        check_fn(
+            "check_test_meta_matches_schema",
+            json_schema=_META_SCHEMA,
+            test={"meta": meta},
+        )
+
+    def test_fails_message(self):
+        check_fails(
+            "check_test_meta_matches_schema",
+            json_schema=_META_SCHEMA,
+            test={"meta": {}},
+            match=r"`test\.package_name\.not_null_model_1_unique\.cf6c17daed`\ does\ not\ match\ the\ `meta`\ schema:\ \$:\ 'owner'\ is\ a\ required\ property",
+        )

@@ -265,6 +265,10 @@ name = "check_model_max_upstream_dependencies"
 max_upstream_nodes = 5
 
 [[manifest_checks]]
+name = "check_model_meta_matches_schema"
+json_schema = { properties = { maturity = { enum = ["experimental", "gold", "lead", "lithium"] } } }
+
+[[manifest_checks]]
 name = "check_model_number_of_grants"
 include = "^models/marts"
 max_number_of_privileges = 2
@@ -366,6 +370,14 @@ name = "check_source_has_tags"
 tags = ["example_tag"]
 
 [[manifest_checks]]
+name = "check_source_meta_matches_schema"
+
+[manifest_checks.json_schema.properties.contact]
+properties = { email = { format = "email", type = "string" } }
+required = ["email", "slack"]
+type = "object"
+
+[[manifest_checks]]
 name = "check_source_names"
 source_name_pattern = "^[a-z0-9_]*$"
 
@@ -401,6 +413,11 @@ tags = ["critical"]
 [[manifest_checks]]
 name = "check_test_has_where_config"
 include = "^models/intermediate/test_cases"
+
+[[manifest_checks]]
+name = "check_test_meta_matches_schema"
+include = "^tests/"
+json_schema = { required = ["owner"] }
 
 # Manifest checks: Unit tests
 

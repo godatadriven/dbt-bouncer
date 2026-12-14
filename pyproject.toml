@@ -29,11 +29,16 @@ dependencies = [
   "jellyfish (>=1,<2)",
   "jinja2-simple-tags (<1)",
   "jinja2 (>=3,<4)",
+  # Validates `meta` against a user-supplied JSON Schema (`check_*_meta_matches_schema`).
+  "jsonschema (>=4.18,<5)",
   "junitparser (>=2,<6)",
-  "orjson (>=3,<4)",
   "packaging (<27)",
+  # Imported directly for JSON encoding and decoding (`dbt_bouncer.json_utils`).
+  "pydantic-core (>=2,<3)",
   "pydantic (>=2,<3)",
   "pyyaml (<7)",
+  # Resolves local `$ref`s when a `json_schema` parameter is loaded. Also a `jsonschema` dependency.
+  "referencing (>=0.28.4,<1)",
   "rich (>=13,<16)",  # Typer also pulls in rich as a dependency, relying on that would be an implicit transitive dependency.
   "semver (<4)",
   "sqlglot (>=25,<31)",
@@ -70,7 +75,7 @@ dev = [
   "hypothesis>=6,<7",
   "matchify>=0.2,<1",
   "mcp>=1.9,<3",
-  "prek>=0.1,<1",
+  "prek>=0.5.12,<1",
   "pytest>=8,<10",
   "pytest-benchmark>=4,<6",
   "pytest-cov>=5,<8",

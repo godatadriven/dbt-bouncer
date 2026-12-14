@@ -182,8 +182,36 @@ def check_model_code_does_not_contain_regexp_pattern(
         )
 
 
+def _is_written_cross_join(join: "exp.Join", sql: str) -> bool:
+    """Whether ``sql`` spells out ``CROSS JOIN`` for ``join``.
+
+    sqlglot 30.32+ also sets ``kind="CROSS"`` on a bare ``JOIN`` that has no
+    ``ON``/``USING``, so the AST alone cannot tell the two apart. ``CROSS APPLY``
+    does not need this, as it does not parse to ``kind="CROSS"``.
+
+    Returns:
+        bool: ``False`` only if the join was written without the ``CROSS`` keyword.
+
+    """
+    from sqlglot.tokens import Tokenizer, TokenType
+
+    # Any positioned node works: a table function such as `generate_series(...)`
+    # has no `Identifier`, but the function node itself has a position.
+    starts = [node.meta["start"] for node in join.this.walk() if "start" in node.meta]
+    if not starts:  # pragma: no cover - defensive: every relation has a positioned node
+        return True
+
+    # The last JOIN before the joined relation is the keyword that introduced it.
+    tokens = [t for t in Tokenizer().tokenize(sql) if t.start < min(starts)]
+    join_index = max(
+        (i for i, t in enumerate(tokens) if t.token_type == TokenType.JOIN), default=-1
+    )
+    # No JOIN token found: keep the pre-30.32 behaviour and trust the AST.
+    return join_index < 1 or tokens[join_index - 1].token_type == TokenType.CROSS
+
+
 def _cartesian_join_failure(
-    join: "exp.Join", model_name: str, allow_explicit_cross_join: bool
+    join: "exp.Join", sql: str, model_name: str, allow_explicit_cross_join: bool
 ) -> str | None:
     """Return a failure message if ``join`` is a Cartesian join, else ``None``.
 
@@ -191,7 +219,9 @@ def _cartesian_join_failure(
         str | None: The failure reason, or ``None`` if the join is constrained.
 
     """
-    is_cross = (join.kind or "").upper() == "CROSS"
+    is_cross = (join.kind or "").upper() == "CROSS" and _is_written_cross_join(
+        join, sql
+    )
     on_clause = join.args.get("on")
     using_clause = join.args.get("using")
     # A `NATURAL JOIN` joins on the columns the two relations share, so it
@@ -271,7 +301,8 @@ def check_model_does_not_use_cartesian_join(
     if not _is_sql_model(model):
         return
 
-    parsed = parse_sql(neutralize_jinja(model.raw_code or ""))
+    sql = neutralize_jinja(model.raw_code or "")
+    parsed = parse_sql(sql)
     if parsed is None:
         # Fallback: best-effort regex on Jinja-stripped raw code.
         cleaned = _strip_sql_comments(model.raw_code or "")
@@ -287,7 +318,7 @@ def check_model_does_not_use_cartesian_join(
     for statement in parsed:
         for join in statement.find_all(exp.Join):
             message = _cartesian_join_failure(
-                join, model_name, allow_explicit_cross_join
+                join, sql, model_name, allow_explicit_cross_join
             )
             if message is not None:
                 fail(message)

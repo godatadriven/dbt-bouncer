@@ -20,8 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import orjson
-
+from dbt_bouncer import json_utils
 from dbt_bouncer.enums import CheckOutcome
 from dbt_bouncer.utils import build_github_comment_body
 
@@ -92,8 +91,8 @@ def _read_pull_request() -> _PullRequest | None:
         return None
 
     try:
-        event = orjson.loads(Path(event_path).read_bytes())
-    except (OSError, orjson.JSONDecodeError) as e:
+        event = json_utils.loads(Path(event_path).read_bytes())
+    except (OSError, ValueError) as e:
         logging.warning(
             f"Could not read the GitHub event file `{event_path}`, so no PR comment is sent: {e}"
         )
@@ -135,7 +134,7 @@ def _github_request(
         raise ValueError(f"Refusing to call a non-HTTPS GitHub API URL: `{url}`.")
     request = urllib.request.Request(  # ruff: ignore[suspicious-url-open-usage] - scheme checked above
         url,
-        data=orjson.dumps(payload) if payload is not None else None,
+        data=json_utils.dumps(payload) if payload is not None else None,
         headers={
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {token}",
@@ -145,7 +144,7 @@ def _github_request(
         method=method,
     )
     with urllib.request.urlopen(request, timeout=_REQUEST_TIMEOUT_SECONDS) as response:  # ruff: ignore[suspicious-url-open-usage] # nosec B310
-        return orjson.loads(response.read() or b"null")
+        return json_utils.loads(response.read() or b"null")
 
 
 def _find_comment_id(pull_request: _PullRequest, marker: str) -> int | None:

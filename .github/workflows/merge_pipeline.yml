@@ -26,10 +26,10 @@
             uses: ./.github/actions/setup_python_env
 
           - name: Install bencher
-            uses: bencherdev/bencher@f80847436d7157936b40525db4c2a1064124f04a # v0.6.13
+            uses: bencherdev/bencher@b2484bc6734c8e6da4fad141bd13527a11da3988 # v0.6.17
 
           - name: Install Hyperfine
-            uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2
+            uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
             with:
               tool: hyperfine@1.20
 
@@ -71,7 +71,7 @@
             uses: ./.github/actions/setup_python_env
 
           - name: Install bencher
-            uses: bencherdev/bencher@f80847436d7157936b40525db4c2a1064124f04a # v0.6.13
+            uses: bencherdev/bencher@b2484bc6734c8e6da4fad141bd13527a11da3988 # v0.6.17
 
           - name: Run code-level benchmarks
             run: mise run test-benchmark
@@ -152,7 +152,7 @@
               # Keep this step last: the action runs as root in Docker and
               # re-checks out the workspace, leaving root-owned files behind.
               - name: Store coverage data for PR comments
-                uses: py-cov-action/python-coverage-comment-action@e5fb2218463c3377f3504b0c5b5646ed53da7a2f # v4.5
+                uses: py-cov-action/python-coverage-comment-action@07249dd712cd2464873eb8a59a24f97fd281e76f # v4.6
                 with:
                   ACTIVITY: save_coverage_data_files
                   GITHUB_TOKEN: ${{ github.token }}

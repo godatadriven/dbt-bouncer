@@ -240,7 +240,6 @@ description = "Run all tests (unit + integration)"
 # figure; the per-suite tasks therefore write their own scoped report files.
 run = """
 uv run pytest \
-	-c ./tests \
 	--junitxml=junit.xml \
 	--cov-report=term-missing:skip-covered \
 	--cov-report=xml \
@@ -261,7 +260,6 @@ uv run --extra dev pytest --numprocesses 5 ./tests/integration
 description = "Run integration tests"
 run = """
 uv run pytest \
-	-c ./tests \
 	--junitxml=junit-integration.xml \
 	--cov-report=term-missing:skip-covered \
 	--cov-report=xml:coverage-integration.xml \
@@ -283,7 +281,6 @@ description = "Run code-level performance benchmarks (pytest-benchmark)"
 run = '''
 DBT_BOUNCER_BENCH_MODELS="$usage_models" \
 DBT_BOUNCER_BENCH_PHASE_ROUNDS="$usage_phase_rounds" uv run pytest \
-	-c ./tests \
 	--benchmark-only \
 	--benchmark-json=pytest_benchmark_results.json \
 	./tests/benchmark
@@ -358,7 +355,6 @@ bencher run \
 description = "Run unit tests"
 run = """
 uv run pytest \
-	-c ./tests \
 	--junitxml=junit-unit.xml \
 	--cov-report=term-missing:skip-covered \
 	--cov-report=xml:coverage-unit.xml \
@@ -371,6 +367,6 @@ uv run pytest \
 [tasks.test-windows]
 description = "Run tests on Windows"
 run = """
-uv run pytest -c ./tests --numprocesses 5 ./tests/unit && \
-uv run pytest -c ./tests --numprocesses 5 ./tests/integration
+uv run pytest --numprocesses 5 ./tests/unit && \
+uv run pytest --numprocesses 5 ./tests/integration
 """

@@ -18,13 +18,13 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Download Benchmark Results
-        uses: dawidd6/action-download-artifact@eab87c9830c39eff17e5a6eadb20bfb4bc880477 # v27
+        uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
         with:
           name: ${{ env.BENCHMARK_RESULTS }}
           run_id: ${{ github.event.workflow_run.id }}
 
       - name: Download pytest Benchmark Results
-        uses: dawidd6/action-download-artifact@eab87c9830c39eff17e5a6eadb20bfb4bc880477 # v27
+        uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
         with:
           name: ${{ env.PYTEST_BENCHMARK_RESULTS }}
           run_id: ${{ github.event.workflow_run.id }}
@@ -45,7 +45,7 @@ jobs:
         uses: ./_pr_resolver/.github/actions/resolve-pr-from-workflow-run
 
       - if: steps.export.outputs.skip != 'true'
-        uses: bencherdev/bencher@f80847436d7157936b40525db4c2a1064124f04a # v0.6.13
+        uses: bencherdev/bencher@b2484bc6734c8e6da4fad141bd13527a11da3988 # v0.6.17
 
       - name: Track Benchmarks with Bencher
         if: steps.export.outputs.skip != 'true'

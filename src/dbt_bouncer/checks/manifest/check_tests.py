@@ -1,8 +1,12 @@
 from dbt_bouncer.check_framework.decorator import check, fail
 from dbt_bouncer.check_framework.exceptions import NestedDict
 from dbt_bouncer.enums import Criteria
-from dbt_bouncer.types import RegexPattern
-from dbt_bouncer.utils import compile_pattern, find_meta_keys_criteria_failure
+from dbt_bouncer.types import JsonSchema, RegexPattern
+from dbt_bouncer.utils import (
+    compile_pattern,
+    find_meta_keys_criteria_failure,
+    find_meta_schema_failure,
+)
 
 
 @check(code="TE001")
@@ -142,3 +146,46 @@ def check_test_has_where_config(test, *, regexp_pattern: RegexPattern | None = N
             f"`{test.unique_id}` has a `where` config that does not match the pattern "
             f"`{regexp_pattern}`: `{where_config}`."
         )
+
+
+@check(code="TE004")
+def check_test_meta_matches_schema(test, *, json_schema: JsonSchema):
+    """The `meta` config for data tests must match the specified JSON Schema.
+
+    !!! info "Rationale"
+
+        `check_test_has_meta_keys` makes sure that keys exist, but not what their values look like. A JSON Schema also checks the values, so that an owner, a maturity level or a review date has the same form in every data test, and tools that read `meta` can rely on it.
+
+    Parameters:
+        json_schema (JsonSchema): A JSON Schema that the `meta` config must match. `meta` is always an object, so `type: object` is not needed. The `dbt-bouncer` key (used for `skip_checks`) is left out before the check runs. The draft is Draft 2020-12, unless the schema's `$schema` keyword names another one. Use `required` to require keys. `format` is asserted: `date`, `ipv4` and `uuid` work without extra packages, `email` only checks for an `@` (use `pattern` for more), and formats such as `date-time` and `uri` pass unless `jsonschema`'s optional format packages are installed. Only local `$ref` values, such as `#/$defs/owner`, are supported, and not inside a subschema that has its own `$id`.
+
+    Receives:
+        test (TestNode): The TestNode object to check.
+
+    Other Parameters:
+        description (str | None): Description of what the check does and why it is implemented.
+        exclude (str | list[str] | None): Regex pattern(s) to match the test path. Test paths that match any pattern will not be checked.
+        include (str | list[str] | None): Regex pattern(s) to match the test path. Only test paths that match any pattern will be checked.
+        severity (Literal["error", "warn"] | None): Severity level of the check. Default: `error`.
+
+    Example(s):
+        ```yaml
+        manifest_checks:
+            - name: check_test_meta_matches_schema
+              json_schema:
+                properties:
+                  maturity:
+                    enum:
+                      - high
+                      - medium
+                      - low
+                  owner:
+                    type: string
+                required:
+                  - owner
+        ```
+
+    """
+    failure = find_meta_schema_failure(test.meta, json_schema)
+    if failure:
+        fail(f"`{test.unique_id}` {failure}")

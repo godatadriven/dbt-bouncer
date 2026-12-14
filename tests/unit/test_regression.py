@@ -3,11 +3,11 @@
 import tempfile
 from pathlib import Path
 
-import orjson
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from dbt_bouncer import json_utils
 from dbt_bouncer.enums import CheckOutcome, CheckSeverity
 from dbt_bouncer.exceptions import DbtBouncerConfigError
 from dbt_bouncer.regression import (
@@ -98,7 +98,7 @@ def test_load_baseline_round_trip(tmp_path):
     """A written baseline loads back to its fingerprints."""
     results = [_failure("check_a:0:model.x", unique_id="model.x")]
     path = tmp_path / "baseline.json"
-    path.write_bytes(orjson.dumps(build_baseline(results)))
+    path.write_bytes(json_utils.dumps(build_baseline(results)))
     assert load_baseline(path) == {"check_a::model.x"}
 
 
@@ -111,7 +111,7 @@ def test_load_baseline_missing_raises(tmp_path):
 def test_load_baseline_non_dict_raises(tmp_path):
     """A structurally valid JSON that is not an object raises a config error."""
     path = tmp_path / "baseline.json"
-    path.write_bytes(orjson.dumps(["not", "a", "baseline"]))
+    path.write_bytes(json_utils.dumps(["not", "a", "baseline"]))
     with pytest.raises(DbtBouncerConfigError, match="not a valid baseline"):
         load_baseline(path)
 
@@ -119,7 +119,7 @@ def test_load_baseline_non_dict_raises(tmp_path):
 def test_load_baseline_version_mismatch_raises(tmp_path):
     """A baseline with an unexpected version raises a clear config error."""
     path = tmp_path / "baseline.json"
-    path.write_bytes(orjson.dumps({"version": 999, "failures": []}))
+    path.write_bytes(json_utils.dumps({"version": 999, "failures": []}))
     with pytest.raises(DbtBouncerConfigError, match="expects version"):
         load_baseline(path)
 
@@ -135,7 +135,9 @@ def test_load_baseline_version_mismatch_raises(tmp_path):
 def test_load_baseline_malformed_failures_raises(tmp_path, failures):
     """A `failures` value that is not a list of objects is a config error."""
     path = tmp_path / "baseline.json"
-    path.write_bytes(orjson.dumps({"version": BASELINE_VERSION, "failures": failures}))
+    path.write_bytes(
+        json_utils.dumps({"version": BASELINE_VERSION, "failures": failures})
+    )
     with pytest.raises(DbtBouncerConfigError, match="not a list of objects"):
         load_baseline(path)
 
@@ -144,7 +146,7 @@ def test_load_baseline_skips_entry_without_fingerprint(tmp_path):
     """An entry missing a fingerprint is skipped rather than raising KeyError."""
     path = tmp_path / "baseline.json"
     path.write_bytes(
-        orjson.dumps(
+        json_utils.dumps(
             {
                 "version": 1,
                 "failures": [{"check_name": "x"}, {"fingerprint": "check_a::model.x"}],
@@ -263,7 +265,7 @@ class TestRegressionProperties:
 
         with tempfile.TemporaryDirectory() as tmp_dir:
             baseline_file = Path(tmp_dir) / "baseline.json"
-            baseline_file.write_bytes(orjson.dumps(baseline_doc))
+            baseline_file.write_bytes(json_utils.dumps(baseline_doc))
             assert load_baseline(baseline_file) == failure_fingerprints(results)
 
     @settings(max_examples=50)

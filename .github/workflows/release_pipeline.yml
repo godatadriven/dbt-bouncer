@@ -103,8 +103,41 @@
               - name: Build whl
                 run: uv build --out-dir dist_pypi
 
+              # Attestation signing calls the Sigstore transparency log (Rekor), which
+              # can return HTTP 500 for several minutes. Try up to 3 times.
               - name: Publish package distributions to PyPI
-                uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # release/v1
+                id: publish-pypi
+                continue-on-error: true
+                uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+                with:
+                  packages-dir: dist_pypi/
+                  skip-existing: true
+
+              # The action refuses to run if attestations from a partial attempt exist.
+              - name: Remove partial attestations before retry 1
+                if: steps.publish-pypi.outcome == 'failure'
+                run: |
+                  rm -f dist_pypi/*.publish.attestation
+                  sleep 120
+
+              - name: Publish package distributions to PyPI (retry 1)
+                id: publish-pypi-retry-1
+                if: steps.publish-pypi.outcome == 'failure'
+                continue-on-error: true
+                uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+                with:
+                  packages-dir: dist_pypi/
+                  skip-existing: true
+
+              - name: Remove partial attestations before retry 2
+                if: steps.publish-pypi-retry-1.outcome == 'failure'
+                run: |
+                  rm -f dist_pypi/*.publish.attestation
+                  sleep 300
+
+              - name: Publish package distributions to PyPI (retry 2)
+                if: steps.publish-pypi-retry-1.outcome == 'failure'
+                uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
                 with:
                   packages-dir: dist_pypi/
                   skip-existing: true
@@ -161,7 +194,7 @@
                 uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
               - name: Log in to the Container registry
-                uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4
+                uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
                 with:
                   password: ${{ secrets.GITHUB_TOKEN }}
                   registry: ${{ env.REGISTRY }}

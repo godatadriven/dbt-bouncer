@@ -24,6 +24,8 @@ from dbt_bouncer.enums import CheckCategory, Criteria
 from dbt_bouncer.exceptions import DbtBouncerConfigError
 
 if TYPE_CHECKING:
+    from jsonschema.exceptions import ValidationError
+    from jsonschema.protocols import Validator
     from semver import Version
 
     from dbt_bouncer.check_framework.base import BaseCheck
@@ -180,6 +182,79 @@ def find_meta_keys_criteria_failure(
     if criteria == Criteria.ONE and len(satisfied) != 1:
         return f"must have exactly one of the required keys in the `{config_label}` config: {required_keys}"
     return None
+
+
+@lru_cache(maxsize=32)
+def _meta_schema_validator(schema_json: bytes) -> Validator:
+    """Build (once per distinct schema) the validator for ``find_meta_schema_failure``.
+
+    Returns:
+        Validator: A validator for the schema, with ``format`` asserted.
+
+    """
+    from jsonschema import Draft202012Validator, FormatChecker, validators
+
+    from dbt_bouncer import json_utils
+
+    schema = json_utils.loads(schema_json)
+    validator_cls = validators.validator_for(schema, default=Draft202012Validator)
+    return validator_cls(schema, format_checker=FormatChecker())
+
+
+def find_meta_schema_failure(
+    meta_config: MetaConfig, schema: dict[str, Any]
+) -> str | None:
+    """Validate a ``meta`` mapping against a JSON Schema.
+
+    ``format`` is asserted, not only annotated, so ``format: date`` rejects
+    ``2026-02-30``. Formats that need an optional package (e.g. ``date-time``,
+    ``uri``) pass when that package is not installed.
+
+    Args:
+        meta_config: The resource's ``meta``. ``None`` is treated as ``{}``.
+            The ``dbt-bouncer`` key (dbt-bouncer's own config, such as
+            ``skip_checks``) is left out, so a closed schema need not list it.
+        schema: The JSON Schema, already validated by ``JsonSchema``.
+
+    Returns:
+        str | None: A failure-message fragment (without the resource name)
+            listing every error sorted by path, or None when ``meta`` matches.
+
+    """
+    from dbt_bouncer import json_utils
+
+    validator = _meta_schema_validator(json_utils.dumps_sorted(schema))
+    errors = sorted(
+        validator.iter_errors(
+            {k: v for k, v in (meta_config or {}).items() if k != "dbt-bouncer"}
+        ),
+        # Compare array indexes as numbers, so `[2]` sorts before `[10]`.
+        key=lambda e: [
+            (0, p, "") if isinstance(p, int) else (1, 0, str(p))
+            for p in e.absolute_path
+        ],
+    )
+    if not errors:
+        return None
+    return "does not match the `meta` schema: " + "; ".join(
+        _describe_schema_error(e) for e in errors
+    )
+
+
+def _describe_schema_error(error: ValidationError) -> str:
+    """Describe one schema error, adding the closest branch for ``anyOf``/``oneOf``.
+
+    Returns:
+        str: ``<json path>: <message>``, plus ``(best match: ...)`` when the
+            error has sub-errors.
+
+    """
+    from jsonschema.exceptions import best_match
+
+    message = f"{error.json_path}: {error.message}"
+    if error.context and (best := best_match(error.context)):
+        message += f" (best match: {best.message})"
+    return message
 
 
 def find_missing_meta_keys(
@@ -656,7 +731,7 @@ def compute_conf_cache_key(
         str: 16-character hex digest used to name the cache file.
 
     """
-    import orjson
+    from dbt_bouncer import json_utils
 
     h = hashlib.sha256(version_str.encode())
 
@@ -668,7 +743,7 @@ def compute_conf_cache_key(
     for name in _check_entry_point_names():
         h.update(name.encode())
 
-    h.update(orjson.dumps(config_file_contents, option=orjson.OPT_SORT_KEYS))
+    h.update(json_utils.dumps_sorted(config_file_contents))
 
     for cat in sorted(check_categories):
         h.update(cat.encode())
@@ -711,8 +786,7 @@ def _get_check_module_map_cached(
         dict[str, dict[str, str]]: The cached mapping.
 
     """
-    import orjson
-
+    from dbt_bouncer import json_utils
     from dbt_bouncer.version import version
 
     ver = version()
@@ -722,8 +796,8 @@ def _get_check_module_map_cached(
 
     if cache_file.exists():
         try:
-            return orjson.loads(cache_file.read_bytes())
-        except (orjson.JSONDecodeError, OSError):
+            return json_utils.loads(cache_file.read_bytes())
+        except (OSError, ValueError):
             logging.debug("Check registry cache corrupted, rebuilding.", exc_info=True)
 
     mapping = _build_check_module_map()
@@ -731,7 +805,7 @@ def _get_check_module_map_cached(
     try:
         cache_dir.mkdir(parents=True, exist_ok=True)
         tmp_file = cache_dir / f".{cache_file.name}.{os.getpid()}.tmp"
-        tmp_file.write_bytes(orjson.dumps(mapping))
+        tmp_file.write_bytes(json_utils.dumps(mapping))
         tmp_file.replace(cache_file)
         if custom_checks_dir is None:
             _prune_stale_cache_files(cache_dir, keep=cache_file)

@@ -15,7 +15,6 @@ jobs:
       skip: ${{ steps.export.outputs.skip }}
     permissions:
       contents: read
-      id-token: write
       pull-requests: write
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -42,19 +41,22 @@ jobs:
           echo "head_sha=${PR_HEAD_SHA}" >> "$GITHUB_OUTPUT"
           echo "pr_number=${PR_NUMBER}" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout PR Head
+      # Never check out the PR head into the workspace. This job holds secrets,
+      # and Claude Code loads hooks, settings and MCP servers from the working
+      # tree, so a fork could run its own commands here. Check out the trusted
+      # base branch, then fetch the PR head as git objects only: the review
+      # reads it with `git diff` and `git show <sha>:<path>`.
+      - name: Checkout base branch
         if: steps.export.outputs.skip != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # Required to check out fork PR heads from this workflow_run job.
-          # Accepted here because the job only reads the diff and runs a
-          # constrained review (git diff/log/show, Read, Glob, Grep, Write to
-          # /tmp) with no build/test execution of the fork's code, and the
-          # token is scoped to contents:read + pull-requests:write.
-          allow-unsafe-pr-checkout: true
-          ref: ${{ env.PR_HEAD_SHA }}
+          ref: ${{ env.PR_BASE }}
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Fetch PR head commits
+        if: steps.export.outputs.skip != 'true'
+        run: git fetch --no-tags origin "${PR_HEAD_SHA}"
 
       # Build the review prompt once and store it in the environment. The
       # analyse step and its retry both read `REVIEW_PROMPT`, so there is one
@@ -74,6 +76,10 @@ jobs:
 
           Analyse the full diff for this PR by running:
             git diff origin/${{ env.PR_BASE }}...${{ env.PR_HEAD_SHA }}
+
+          The working tree is the base branch, not the PR. To read a file as the PR
+          changes it, run `git show ${{ env.PR_HEAD_SHA }}:<path>`. Read, Glob and
+          Grep show the base branch version.
 
           For each file, determine what changed and WHY.
 
@@ -148,13 +154,19 @@ jobs:
         id: analyse
         if: steps.export.outputs.skip != 'true'
         continue-on-error: true
-        uses: anthropics/claude-code-action@2f6ae6dec5e61533cbcb273c336448960b2c6a06 # v1
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
+          # Fork PRs are safe to review: the workspace is the base branch, the
+          # token is GITHUB_TOKEN (contents:read, pull-requests:write), and
+          # Claude loads user settings only. Never pass a PAT here.
+          allow_fork_prs: "true"
           allowed_bots: "dependabot"
+          allowed_non_write_users: "*"
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ secrets.PAT_GITHUB }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           claude_args: >-
             --model claude-opus-4-6
+            --setting-sources user
             --allowedTools 'Bash(git diff*),Bash(git log*),Bash(git show*),Read,Glob,Grep,Write'
           prompt: ${{ env.REVIEW_PROMPT }}
 
@@ -167,13 +179,19 @@ jobs:
         id: analyse_retry
         if: steps.export.outputs.skip != 'true' && steps.analyse.outcome == 'failure'
         continue-on-error: true
-        uses: anthropics/claude-code-action@2f6ae6dec5e61533cbcb273c336448960b2c6a06 # v1
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
+          # Fork PRs are safe to review: the workspace is the base branch, the
+          # token is GITHUB_TOKEN (contents:read, pull-requests:write), and
+          # Claude loads user settings only. Never pass a PAT here.
+          allow_fork_prs: "true"
           allowed_bots: "dependabot"
+          allowed_non_write_users: "*"
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ secrets.PAT_GITHUB }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           claude_args: >-
             --model claude-opus-4-6
+            --setting-sources user
             --allowedTools 'Bash(git diff*),Bash(git log*),Bash(git show*),Read,Glob,Grep,Write'
           prompt: ${{ env.REVIEW_PROMPT }}
 

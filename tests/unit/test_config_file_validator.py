@@ -1130,8 +1130,7 @@ def test_validate_conf_disable_env_var_skips_cache(isolated_cache_dir, monkeypat
 
 def test_validate_conf_invalid_cache_falls_back_to_cold_path(isolated_cache_dir):
     """A corrupt or wrong-version cache file is ignored, not raised."""
-    import orjson
-
+    from dbt_bouncer import json_utils
     from dbt_bouncer.utils import compute_conf_cache_key
     from dbt_bouncer.version import version
 
@@ -1139,7 +1138,7 @@ def test_validate_conf_invalid_cache_falls_back_to_cold_path(isolated_cache_dir)
     ver = version()
     key = compute_conf_cache_key(ver, config, ["manifest_checks"])
     cache_file = isolated_cache_dir / f"conf_{ver}_{key}.json"
-    cache_file.write_bytes(orjson.dumps({"v": 999, "garbage": True}))
+    cache_file.write_bytes(json_utils.dumps({"v": 999, "garbage": True}))
 
     ctx = typer.Context(
         get_command(app),
@@ -2330,21 +2329,36 @@ def test_validate_conf_rejects_non_mapping(kwargs):
     assert e.value.details == [{"loc": (), "message": "Config must be a mapping"}]
 
 
+def test_validate_conf_caches_ints_beyond_64_bits(isolated_cache_dir):
+    """An int beyond 64 bits is hashed and cached, then read back unchanged."""
+    config = {
+        "manifest_checks": [
+            {"name": "check_model_max_number_of_lines", "max_number_of_lines": 2**70}
+        ]
+    }
+
+    validate_conf(config_file_contents=config)
+    assert len(list(isolated_cache_dir.glob("conf_*.json"))) == 1
+
+    conf = validate_conf(config_file_contents=config)
+    assert conf.manifest_checks[0].max_number_of_lines == 2**70
+
+
 def test_validate_conf_skips_cache_when_key_unserialisable(isolated_cache_dir):
-    """A value orjson cannot serialise skips the cache instead of failing."""
+    """A value with no JSON form skips the cache instead of failing."""
     conf = validate_conf(
         config_file_contents={
             "manifest_checks": [
                 {
-                    "name": "check_model_max_number_of_lines",
-                    # Beyond 64 bits, so orjson cannot hash it into a cache key.
-                    "max_number_of_lines": 2**70,
+                    "name": "check_model_has_unique_test",
+                    # YAML `!!binary` loads as bytes, which has no JSON form.
+                    "description": b"binary",
                 }
             ]
         }
     )
 
-    assert conf.manifest_checks[0].max_number_of_lines == 2**70
+    assert conf.manifest_checks[0].description == "binary"
     assert list(isolated_cache_dir.glob("conf_*.json")) == []
 
 
@@ -2377,3 +2391,37 @@ def test_lint_config_file_reuses_registry_and_accepts_registry_only_check(
     assert len(issues) == 2
     assert "check_typo_one" in issues[0]["message"]
     assert "check_typo_two" in issues[1]["message"]
+
+
+@pytest.mark.parametrize(
+    ("json_schema", "match"),
+    [
+        pytest.param({"type": "strng"}, "Invalid JSON Schema", id="invalid_schema"),
+        pytest.param(
+            {"properties": {"owner": {"$ref": "https://example.com/owner.json"}}},
+            "Only local `\\$ref` values",
+            id="remote_ref",
+        ),
+        pytest.param(
+            {"properties": {"owner": {"$ref": "#/$defs/missing"}}},
+            "Unresolvable local `\\$ref`",
+            id="dangling_local_ref",
+        ),
+    ],
+)
+def test_validate_conf_rejects_invalid_json_schema(json_schema, match, monkeypatch):
+    """An invalid `json_schema` is a config error at load time, like an invalid regex."""
+    monkeypatch.setenv("DBT_BOUNCER_DISABLE_CONF_CACHE", "1")
+
+    with pytest.raises(DbtBouncerConfigError, match=match):
+        validate_conf(
+            check_categories=["manifest_checks"],
+            config_file_contents={
+                "manifest_checks": [
+                    {
+                        "name": "check_model_meta_matches_schema",
+                        "json_schema": json_schema,
+                    }
+                ]
+            },
+        )
