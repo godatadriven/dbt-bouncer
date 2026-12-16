@@ -27,7 +27,7 @@ _HARD_CODED_REF_PATTERN = re.compile(r"\b(?:FROM|JOIN)\s+\w+\.\w+", re.IGNORECAS
 _SELECT_STAR_PATTERN = re.compile(r"(?i)select\s+(?:all\s+|distinct\s+)?\*")
 _CROSS_JOIN_PATTERN = re.compile(r"\bCROSS\s+JOIN\b", re.IGNORECASE)
 
-# Patterns used to strip comment forms before the select-star regex fallback.
+# Patterns used to strip comment forms before the regex fallbacks.
 # The Jinja-comment pattern is shared with ``sql_utils`` to keep a single source
 # of truth for what a Jinja comment looks like.
 _BLOCK_COMMENT_PATTERN = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -38,8 +38,8 @@ def _strip_sql_comments(code: str) -> str:
     """Remove SQL and Jinja comment forms from SQL code (regex fallback only).
 
     Strips Jinja block comments ({# ... #}), SQL block comments (/* ... */),
-    and SQL line comments (-- to end of line) so that a ``SELECT *`` inside a
-    comment does not trigger the select-star regex fallback.
+    and SQL line comments (-- to end of line) so that code inside a comment does
+    not trigger a regex fallback.
 
     Returns:
         The input string with all comment forms removed.
@@ -439,7 +439,9 @@ def check_model_hard_coded_references(model):
     parsed = parse_sql(neutralize_jinja(model.raw_code or ""))
     if parsed is None:
         # Fallback: best-effort regex on Jinja-stripped raw code.
-        cleaned = _JINJA_PATTERN.sub("", model.raw_code or "")
+        # Jinja goes first: a `--` inside a tag would otherwise take its closing
+        # delimiter with it.
+        cleaned = _strip_sql_comments(_JINJA_PATTERN.sub("", model.raw_code or ""))
         matches = _HARD_CODED_REF_PATTERN.findall(cleaned)
         if matches:
             fail(
