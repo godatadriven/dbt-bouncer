@@ -27,7 +27,7 @@ _HARD_CODED_REF_PATTERN = re.compile(r"\b(?:FROM|JOIN)\s+\w+\.\w+", re.IGNORECAS
 _SELECT_STAR_PATTERN = re.compile(r"(?i)select\s+(?:all\s+|distinct\s+)?\*")
 _CROSS_JOIN_PATTERN = re.compile(r"\bCROSS\s+JOIN\b", re.IGNORECASE)
 
-# Patterns used to strip comment forms before the select-star regex fallback.
+# Patterns used to strip comment forms before the regex fallbacks.
 # The Jinja-comment pattern is shared with ``sql_utils`` to keep a single source
 # of truth for what a Jinja comment looks like.
 _BLOCK_COMMENT_PATTERN = re.compile(r"/\*.*?\*/", re.DOTALL)
