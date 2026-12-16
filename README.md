@@ -35,7 +35,7 @@
 | src/dbt\_bouncer/checks/manifest/models/\_\_init\_\_.py     |        0 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/access.py           |       55 |        0 |       24 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/code.py             |      145 |        0 |       70 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/models/columns.py          |      152 |        0 |       76 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/models/columns.py          |      153 |        0 |       76 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/description.py      |       56 |        0 |       26 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/directories.py      |       67 |        0 |       34 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/lineage.py          |      107 |        0 |       48 |        0 |     100% |           |
@@ -95,7 +95,7 @@
 | src/dbt\_bouncer/types.py                                   |       73 |        0 |       24 |        0 |     100% |           |
 | src/dbt\_bouncer/utils.py                                   |      412 |        0 |      156 |        0 |     100% |           |
 | src/dbt\_bouncer/version.py                                 |        2 |        0 |        0 |        0 |     100% |           |
-| **TOTAL**                                                   | **5522** |    **0** | **1874** |    **0** | **100%** |           |
+| **TOTAL**                                                   | **5523** |    **0** | **1874** |    **0** | **100%** |           |
 
 
 ## Setup coverage badge
