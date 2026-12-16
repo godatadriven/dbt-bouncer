@@ -504,6 +504,42 @@ class TestCheckModelHardCodedReferences:
                 check_passes,
                 id="fallback_regex_scan_no_reference",
             ),
+            # Control flow makes the SQL unparseable, so these reach the regex scan.
+            pytest.param(
+                {
+                    "raw_code": "{% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} -- FROM sch.tbl",
+                },
+                check_passes,
+                id="fallback_ignores_line_comment",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} /* FROM sch.tbl */",
+                },
+                check_passes,
+                id="fallback_ignores_block_comment",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} {# FROM sch.tbl #}",
+                },
+                check_passes,
+                id="fallback_ignores_jinja_comment",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} -- note\nUNION ALL SELECT c FROM sch.tbl",
+                },
+                check_fails,
+                id="fallback_reference_after_comment",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{{ config(post_hook='-- note') }}{% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} UNION ALL SELECT c FROM sch.tbl",
+                },
+                check_fails,
+                id="fallback_reference_after_dashes_in_jinja",
+            ),
             pytest.param(
                 {"raw_code": "SELECT * FROM myschema.my_table"},
                 check_fails,
