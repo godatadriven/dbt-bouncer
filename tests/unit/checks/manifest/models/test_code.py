@@ -227,6 +227,13 @@ class TestCheckModelDoesNotUseCartesianJoin:
                 },
                 id="fallback_regex_scan_cross_join",
             ),
+            pytest.param(
+                # A `--` inside a Jinja tag must not hide the rest of the line.
+                {
+                    "raw_code": "{{ config(post_hook='-- note') }} {% if true %}SELECT a.id FROM {{ ref('m') }} a{% else %}SELECT b.id FROM {{ ref('n') }} b{% endif %} UNION ALL SELECT a.id FROM table_a a CROSS JOIN table_b b"
+                },
+                id="fallback_cross_join_after_dashes_in_jinja",
+            ),
         ],
     )
     def test_fails(self, model_override):
@@ -449,6 +456,14 @@ class TestCheckModelDoesNotUseSelectStar:
                 {"raw_code": "{# note\nselect * from ("},
                 check_fails,
                 id="fallback_regex_scan_star",
+            ),
+            # A `--` inside a Jinja tag must not hide the rest of the line.
+            pytest.param(
+                {
+                    "raw_code": "{{ config(post_hook='-- note') }} {% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} UNION ALL SELECT * FROM table_c",
+                },
+                check_fails,
+                id="fallback_star_after_dashes_in_jinja",
             ),
         ],
     )

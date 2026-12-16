@@ -34,15 +34,17 @@ _BLOCK_COMMENT_PATTERN = re.compile(r"/\*.*?\*/", re.DOTALL)
 _LINE_COMMENT_PATTERN = re.compile(r"--[^\n]*")
 
 
-def _strip_sql_comments(code: str) -> str:
-    """Remove SQL and Jinja comment forms from SQL code (regex fallback only).
+def _strip_jinja_and_sql_comments(code: str) -> str:
+    """Remove Jinja tags and all comment forms from SQL code (regex fallback only).
 
-    Strips Jinja block comments ({# ... #}), SQL block comments (/* ... */),
-    and SQL line comments (-- to end of line) so that code inside a comment does
-    not trigger a regex fallback.
+    Strips Jinja tags ({{ ... }} and {% ... %}), then Jinja block comments
+    ({# ... #}), SQL block comments (/* ... */) and SQL line comments (-- to
+    end of line), so that code inside a comment does not trigger a regex
+    fallback. Tags go first: a ``--`` inside a tag would otherwise take the
+    tag's closing delimiter and the rest of the line with it.
 
     Returns:
-        The input string with all comment forms removed.
+        The input string with all Jinja tags and comment forms removed.
 
     Note:
         This helper is only used on the fallback path (when sqlglot cannot parse
@@ -50,6 +52,7 @@ def _strip_sql_comments(code: str) -> str:
         does not have that limitation.
 
     """
+    code = _JINJA_PATTERN.sub("", code)
     code = JINJA_COMMENT_PATTERN.sub("", code)
     code = _BLOCK_COMMENT_PATTERN.sub("", code)
     code = _LINE_COMMENT_PATTERN.sub("", code)
@@ -304,8 +307,8 @@ def check_model_does_not_use_cartesian_join(
     sql = neutralize_jinja(model.raw_code or "")
     parsed = parse_sql(sql)
     if parsed is None:
-        # Fallback: best-effort regex on Jinja-stripped raw code.
-        cleaned = _strip_sql_comments(model.raw_code or "")
+        # Fallback: best-effort regex on Jinja- and comment-stripped raw code.
+        cleaned = _strip_jinja_and_sql_comments(model.raw_code or "")
         if not allow_explicit_cross_join and _CROSS_JOIN_PATTERN.search(cleaned):
             fail(
                 f"`{get_clean_model_name(model.unique_id)}` uses a Cartesian or `CROSS JOIN`."
@@ -370,8 +373,8 @@ def check_model_does_not_use_select_star(model):
 
     parsed = parse_sql(neutralize_jinja(model.raw_code or ""))
     if parsed is None:
-        # Fallback: best-effort regex on comment-stripped raw code.
-        cleaned = _strip_sql_comments(model.raw_code or "")
+        # Fallback: best-effort regex on Jinja- and comment-stripped raw code.
+        cleaned = _strip_jinja_and_sql_comments(model.raw_code or "")
         if _SELECT_STAR_PATTERN.search(cleaned):
             fail(
                 f"`{get_clean_model_name(model.unique_id)}` uses `SELECT *`; list columns explicitly."
@@ -438,10 +441,8 @@ def check_model_hard_coded_references(model):
 
     parsed = parse_sql(neutralize_jinja(model.raw_code or ""))
     if parsed is None:
-        # Fallback: best-effort regex on Jinja-stripped raw code.
-        # Jinja goes first: a `--` inside a tag would otherwise take its closing
-        # delimiter with it.
-        cleaned = _strip_sql_comments(_JINJA_PATTERN.sub("", model.raw_code or ""))
+        # Fallback: best-effort regex on Jinja- and comment-stripped raw code.
+        cleaned = _strip_jinja_and_sql_comments(model.raw_code or "")
         matches = _HARD_CODED_REF_PATTERN.findall(cleaned)
         if matches:
             fail(
