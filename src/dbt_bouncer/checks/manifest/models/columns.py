@@ -55,6 +55,12 @@ def _relationship_test_metadata(model_unique_id, ctx):
     return relationship_tests
 
 
+# The model name in `ref('model')`, `ref('package', 'model')` or either with a version.
+_REF_MODEL_NAME_PATTERN = re.compile(
+    r"""\bref\(\s*(?:['"][^'"]*['"]\s*,\s*)?['"]([^'"]+)['"]"""
+)
+
+
 def _relationship_column_failure(
     col_name, relationship_tests, target_column_pattern, target_model_pattern
 ):
@@ -81,8 +87,7 @@ def _relationship_column_failure(
         return f'target column "{target_field}" does not match pattern "{target_column_pattern}"'
 
     if target_model_pattern:
-        # Extract the model name from ref('model_name') or source('source', 'table').
-        ref_match = re.search(r"ref\(['\"](\w+)['\"]\)", target_to)
+        ref_match = _REF_MODEL_NAME_PATTERN.search(target_to)
         target_model_name = ref_match.group(1) if ref_match else target_to
         if not re.search(target_model_pattern, target_model_name):
             return f'target model "{target_model_name}" does not match pattern "{target_model_pattern}"'
