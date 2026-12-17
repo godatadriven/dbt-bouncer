@@ -1727,13 +1727,19 @@ def test_runner_accept_suppresses_known_failures():
 
 def test_get_resource_meta_falls_back_to_top_level_meta():
     """Resources without `config.meta` fall back to their top-level `meta`."""
-    from dbt_bouncer.runner import _get_resource_meta
+    from dbt_bouncer.runner import _get_resource_meta, _run_id_suffix
 
     model_wrapper = SimpleNamespace(model=SimpleNamespace(meta={"owner": "a"}))
+    dict_model_wrapper = SimpleNamespace(model={"meta": {"owner": "c"}})
     exposure = SimpleNamespace(meta={"owner": "b"})
 
     assert _get_resource_meta(model_wrapper, "model", {}) == {"owner": "a"}
+    assert _get_resource_meta(dict_model_wrapper, "model", {}) == {"owner": "c"}
     assert _get_resource_meta(exposure, "exposure", {}) == {"owner": "b"}
+
+    # Wrapper without top-level unique_id falls back to the inner node's unique_id.
+    no_top_uid = SimpleNamespace(model={"unique_id": "model.pkg.my_model"})
+    assert _run_id_suffix(no_top_uid, "model") == "my_model"
 
 
 def test_build_meta_by_unique_id_handles_unusual_nodes():
@@ -1744,6 +1750,7 @@ def test_build_meta_by_unique_id_handles_unusual_nodes():
         {
             "models": [
                 SimpleNamespace(model=None),
+                SimpleNamespace(model={"name": "dict_without_unique_id"}),
                 SimpleNamespace(model=SimpleNamespace(name="no_unique_id")),
                 SimpleNamespace(
                     model=SimpleNamespace(unique_id="model.p.m", meta={"owner": "a"})
@@ -1766,5 +1773,300 @@ def test_check_matcher_reuses_resolved_selector():
     )
 
     first = matcher._selector_for("tag:nightly")
+    second = matcher._selector_for("tag:daily")
 
     assert matcher._selector_for("tag:nightly") is first
+    assert second is not first
+
+
+class TestRunnerOptimizationProperties:
+    """Property-based equivalence tests for runner fast paths."""
+
+    def test_extract_skip_checks_matches_get_nested_value(self):
+        """`_extract_skip_checks` agrees with `get_nested_value` across arbitrary meta dicts."""
+        from hypothesis import given, settings
+        from hypothesis import strategies as st
+
+        from dbt_bouncer.runner import _extract_skip_checks
+        from dbt_bouncer.utils import get_nested_value
+
+        skip_names = st.sampled_from(["check_a", "check_b", "MO001", "SO002"])
+        skip_value = st.one_of(
+            st.none(),
+            st.lists(skip_names, max_size=4),
+        )
+        bouncer_value = st.one_of(
+            st.none(),
+            st.integers(),
+            st.text(max_size=5),
+            st.dictionaries(
+                st.sampled_from(["skip_checks", "other"]),
+                skip_value,
+                max_size=2,
+            ),
+        )
+        meta_strategy = st.dictionaries(
+            st.sampled_from(["dbt-bouncer", "owner", "maturity"]),
+            bouncer_value,
+            max_size=3,
+        )
+
+        @settings(max_examples=50)
+        @given(meta=meta_strategy)
+        def _check(meta):
+            expected_raw = get_nested_value(meta, ["dbt-bouncer", "skip_checks"], [])
+            expected = frozenset(expected_raw) if expected_raw else frozenset()
+            assert _extract_skip_checks(meta) == expected
+
+        _check()
+
+    def test_path_filtered_for_matches_path_helpers(self):
+        """Pre-compiled regex filtering in `_CheckMatcher` matches `object_in_path`/`object_excluded_by_path`."""
+        from hypothesis import given, settings
+        from hypothesis import strategies as st
+
+        from dbt_bouncer.runner import _CheckMatcher
+        from dbt_bouncer.utils import object_excluded_by_path, object_in_path
+
+        path_atom = st.sampled_from(
+            [
+                "models/staging/crm/stg_orders.sql",
+                "models\\staging\\crm\\stg_customers.sql",
+                "models/intermediate/int_payments.sql",
+                "models/marts/finance/fct_revenue.sql",
+                "models\\marts\\dim_users.sql",
+            ]
+        )
+        regex_atom = st.sampled_from(
+            [
+                "^models/staging",
+                "^models/marts",
+                ".*crm.*",
+                ".*finance.*",
+                " ^models/intermediate ",
+            ]
+        )
+        pattern_spec = st.one_of(
+            st.none(),
+            regex_atom,
+            st.lists(regex_atom, max_size=3),
+        )
+
+        @settings(max_examples=50)
+        @given(
+            paths=st.lists(path_atom, min_size=1, max_size=6),
+            include=pattern_spec,
+            exclude=pattern_spec,
+        )
+        def _check(paths, include, exclude):
+            models = [
+                SimpleNamespace(
+                    model=wrap_dict(
+                        {
+                            "config": {"meta": {}},
+                            "original_file_path": p,
+                            "unique_id": f"model.pkg.m_{i}",
+                        }
+                    ),
+                    original_file_path=p,
+                    unique_id=f"model.pkg.m_{i}",
+                )
+                for i, p in enumerate(paths)
+            ]
+            matcher = _CheckMatcher({"models": models}, None, None)
+            fake_check = SimpleNamespace(
+                include=include, exclude=exclude, selector=None
+            )
+
+            actual = [
+                f.unique_id for f in matcher.path_filtered_for(fake_check, "model")
+            ]
+            expected = [
+                m.unique_id
+                for m in models
+                if object_in_path(include, m.original_file_path)
+                and not object_excluded_by_path(exclude, m.original_file_path)
+            ]
+            assert actual == expected
+
+        _check()
+
+    def test_dict_and_object_resource_meta_and_suffix_equivalence(self):
+        """`_get_resource_meta` and `_run_id_suffix` agree on DictProxy and SimpleNamespace resources."""
+        from hypothesis import given, settings
+        from hypothesis import strategies as st
+
+        from dbt_bouncer.runner import _get_resource_meta, _run_id_suffix
+
+        meta_dict = st.one_of(
+            st.none(),
+            st.dictionaries(
+                st.sampled_from(["owner", "dbt-bouncer"]),
+                st.sampled_from(["team", {"skip_checks": ["MO001"]}]),
+                max_size=2,
+            ),
+        )
+        resource_types = st.sampled_from(
+            [
+                "catalog_node",
+                "catalog_source",
+                "exposure",
+                "macro",
+                "model",
+                "run_result",
+                "seed",
+                "semantic_model",
+                "snapshot",
+                "source",
+                "test",
+                "unit_test",
+            ]
+        )
+
+        @settings(max_examples=50)
+        @given(
+            iterate_value=resource_types,
+            has_config=st.booleans(),
+            cfg_meta=meta_dict,
+            top_meta=meta_dict,
+            name_parts=st.lists(
+                st.sampled_from(["stg_orders", "customers", "v1", "v2"]),
+                min_size=1,
+                max_size=2,
+            ),
+        )
+        def _check(iterate_value, has_config, cfg_meta, top_meta, name_parts):
+            uid = f"{iterate_value}.pkg.{'.'.join(name_parts)}"
+            meta_by_uid = {uid: top_meta or {}}
+
+            raw_node: dict = {"unique_id": uid, "meta": top_meta}
+            if has_config:
+                raw_node["config"] = {"meta": cfg_meta}
+            ns_node = SimpleNamespace(
+                unique_id=uid,
+                meta=top_meta,
+                **({"config": SimpleNamespace(meta=cfg_meta)} if has_config else {}),
+            )
+
+            if iterate_value in {
+                "catalog_node",
+                "catalog_source",
+                "model",
+                "run_result",
+                "seed",
+                "semantic_model",
+                "snapshot",
+                "source",
+                "test",
+            }:
+                dict_res = SimpleNamespace(
+                    unique_id=uid, **{iterate_value: wrap_dict(raw_node)}
+                )
+                ns_res = SimpleNamespace(unique_id=uid, **{iterate_value: ns_node})
+            else:
+                dict_res = wrap_dict(raw_node)
+                ns_res = ns_node
+
+            assert _get_resource_meta(
+                dict_res, iterate_value, meta_by_uid
+            ) == _get_resource_meta(ns_res, iterate_value, meta_by_uid)
+            assert _run_id_suffix(dict_res, iterate_value) == _run_id_suffix(
+                ns_res, iterate_value
+            )
+
+        _check()
+
+
+def test_assemble_checks_to_run_keeps_config_index_order():
+    """Run entries follow config ``index`` order across resource types.
+
+    Grouping checks by resource type would emit both model checks before the
+    context-only check, which reorders every output format.
+    """
+    from dbt_bouncer.check_framework.decorator import check
+
+    @check
+    def check_model_first(model) -> None:
+        """Pass unconditionally."""
+
+    @check
+    def check_context_middle(ctx) -> None:
+        """Pass unconditionally."""
+
+    @check
+    def check_model_last(model) -> None:
+        """Pass unconditionally."""
+
+    models = [
+        SimpleNamespace(
+            model=wrap_dict(
+                {
+                    "config": {"meta": None},
+                    "fqn": ["dbt_bouncer_test_project", "model_0"],
+                    "name": "model_0",
+                    "original_file_path": "models/model_0.sql",
+                    "resource_type": "model",
+                    "unique_id": "model.dbt_bouncer_test_project.model_0",
+                },
+            ),
+            original_file_path="models/model_0.sql",
+            unique_id="model.dbt_bouncer_test_project.model_0",
+        )
+    ]
+    ctx = BouncerContext.model_construct(
+        **{
+            "bouncer_config": SimpleNamespace(
+                manifest_checks=[
+                    check_model_last(index=2),
+                    check_context_middle(index=1),
+                    check_model_first(index=0),
+                ],
+            ),
+            "catalog_nodes": [],
+            "catalog_sources": [],
+            "check_categories": ["manifest_checks"],
+            "create_pr_comment_file": False,
+            "dry_run": False,
+            "exposures": [],
+            "macros": [],
+            "manifest_obj": None,
+            "models": models,
+            "output_file": None,
+            "output_format": "json",
+            "output_only_failures": False,
+            "run_results": [],
+            "seeds": [],
+            "semantic_models": [],
+            "show_all_failures": False,
+            "snapshots": [],
+            "sources": [],
+            "tests": [],
+            "unit_tests": [],
+        }
+    )
+
+    check_run_ids = [c["check_run_id"] for c in _assemble_checks_to_run(ctx)]
+
+    assert check_run_ids == [
+        "check_model_first:0:model_0",
+        "check_context_middle:1",
+        "check_model_last:2:model_0",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("skip_checks", "expected"),
+    [
+        ("check_model_names", frozenset({"check_model_names"})),
+        (["check_model_names", "MO001"], frozenset({"check_model_names", "MO001"})),
+        ([], frozenset()),
+        (None, frozenset()),
+    ],
+)
+def test_extract_skip_checks_treats_string_as_one_name(skip_checks, expected):
+    """A bare string ``skip_checks`` names one check, not one per character."""
+    from dbt_bouncer.runner import _extract_skip_checks
+
+    meta = {"dbt-bouncer": {"skip_checks": skip_checks}}
+
+    assert _extract_skip_checks(meta) == expected

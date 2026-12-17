@@ -1,3 +1,4 @@
+import logging
 import os
 import shutil
 import tempfile
@@ -101,6 +102,29 @@ def _clear_module_caches():
     _clear()
     yield
     _clear()
+
+
+@pytest.fixture(autouse=True)
+def _restore_root_logger():
+    """Drop console handlers and the log level that a test left on the root logger.
+
+    `configure_console_logging` adds a plain `StreamHandler` bound to the
+    current `sys.stderr`. Under `CliRunner` that stream is closed after the
+    invocation, so a leftover handler (at DEBUG after `-v`) writes
+    "--- Logging error ---" into the output of a later CLI test in the same
+    xdist worker. Only plain `StreamHandler`s are removed, so pytest's own
+    capture handlers are left alone.
+    """
+    root_logger = logging.getLogger("")
+    saved_handlers = list(root_logger.handlers)
+    saved_level = root_logger.level
+    yield
+    root_logger.handlers = [
+        h
+        for h in root_logger.handlers
+        if type(h) is not logging.StreamHandler or h in saved_handlers
+    ]
+    root_logger.setLevel(saved_level)
 
 
 @pytest.fixture(scope="session")
