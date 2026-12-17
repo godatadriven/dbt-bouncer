@@ -1762,6 +1762,38 @@ def test_build_meta_by_unique_id_handles_unusual_nodes():
     assert meta_by_unique_id == {"model.p.m": {"owner": "a"}}
 
 
+@pytest.mark.parametrize(
+    "node",
+    [
+        pytest.param(
+            wrap_dict({"config": {}, "unique_id": "model.p.m"}),
+            id="dict_config_without_meta",
+        ),
+        pytest.param(
+            wrap_dict({"config": {"meta": None}, "unique_id": "model.p.m"}),
+            id="dict_config_meta_none",
+        ),
+        pytest.param(
+            SimpleNamespace(config=SimpleNamespace(meta=None), unique_id="model.p.m"),
+            id="object_config_meta_none",
+        ),
+        pytest.param(
+            SimpleNamespace(unique_id="model.p.m"),
+            id="object_without_config_or_meta",
+        ),
+    ],
+)
+def test_build_meta_by_unique_id_stores_empty_dict_for_missing_meta(node):
+    """A missing or ``None`` meta is stored as ``{}``, never ``None``."""
+    from dbt_bouncer.runner import _build_meta_by_unique_id
+
+    meta_by_unique_id = _build_meta_by_unique_id(
+        {"models": [SimpleNamespace(model=node)]}
+    )
+
+    assert meta_by_unique_id == {"model.p.m": {}}
+
+
 def test_check_matcher_reuses_resolved_selector():
     """A selector string is resolved once and reused for later checks."""
     from dbt_bouncer.runner import _CheckMatcher

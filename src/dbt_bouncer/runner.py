@@ -95,6 +95,27 @@ def _extract_skip_checks(meta: dict[str, Any]) -> frozenset[str]:
     return frozenset((raw_skip,)) if isinstance(raw_skip, str) else frozenset(raw_skip)
 
 
+def _node_meta(node: Any) -> dict[str, Any]:
+    """Return a node's ``config.meta``, falling back to its top-level ``meta``.
+
+    ``DictProxy`` nodes are read with raw ``dict.get`` so matching does not
+    allocate nested proxy copies. A missing or empty meta is returned as ``{}``.
+
+    Returns:
+        dict[str, Any]: The node's meta dict, or ``{}``.
+
+    """
+    if isinstance(node, dict):
+        cfg = dict.get(node, "config")
+        if isinstance(cfg, dict):
+            return dict.get(cfg, "meta") or {}
+        return dict.get(node, "meta") or {}
+    try:
+        return node.config.meta or {}
+    except AttributeError:
+        return getattr(node, "meta", None) or {}
+
+
 def _get_resource_meta(
     resource: Any,
     iterate_value: str,
@@ -135,16 +156,7 @@ def _get_resource_meta(
         )
         return meta or {}
 
-    if isinstance(node, dict):
-        cfg = dict.get(node, "config")
-        if isinstance(cfg, dict):
-            return dict.get(cfg, "meta") or {}
-        return dict.get(node, "meta") or {}
-
-    try:
-        return node.config.meta or {}
-    except AttributeError:
-        return getattr(node, "meta", None) or {}
+    return _node_meta(node)
 
 
 def _run_id_suffix(resource: Any, iterate_value: str) -> str:
@@ -321,23 +333,13 @@ def _build_meta_by_unique_id(resource_map: dict[str, list[Any]]) -> dict[str, An
     for resource_key, inner_attr in inner_attr_by_key.items():
         for resource in resource_map.get(resource_key, []):
             node = getattr(resource, inner_attr, None)
-            if node is None:
-                continue
-            if isinstance(node, dict):
-                uid = dict.get(node, "unique_id")
-                if uid is None:
-                    continue
-                cfg = dict.get(node, "config")
-                meta_by_unique_id[uid] = (
-                    dict.get(cfg, "meta")
-                    if isinstance(cfg, dict)
-                    else dict.get(node, "meta", {})
-                )
-            elif hasattr(node, "unique_id"):
-                try:
-                    meta_by_unique_id[node.unique_id] = node.config.meta
-                except AttributeError:
-                    meta_by_unique_id[node.unique_id] = getattr(node, "meta", {})
+            uid = (
+                dict.get(node, "unique_id")
+                if isinstance(node, dict)
+                else getattr(node, "unique_id", None)
+            )
+            if uid is not None:
+                meta_by_unique_id[uid] = _node_meta(node)
     return meta_by_unique_id
 
 
