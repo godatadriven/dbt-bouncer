@@ -227,6 +227,13 @@ class TestCheckModelDoesNotUseCartesianJoin:
                 },
                 id="fallback_regex_scan_cross_join",
             ),
+            pytest.param(
+                # A `--` inside a Jinja tag must not hide the rest of the line.
+                {
+                    "raw_code": "{{ config(post_hook='-- note') }} {% if true %}SELECT a.id FROM {{ ref('m') }} a{% else %}SELECT b.id FROM {{ ref('n') }} b{% endif %} UNION ALL SELECT a.id FROM table_a a CROSS JOIN table_b b"
+                },
+                id="fallback_cross_join_after_dashes_in_jinja",
+            ),
         ],
     )
     def test_fails(self, model_override):
@@ -450,6 +457,14 @@ class TestCheckModelDoesNotUseSelectStar:
                 check_fails,
                 id="fallback_regex_scan_star",
             ),
+            # A `--` inside a Jinja tag must not hide the rest of the line.
+            pytest.param(
+                {
+                    "raw_code": "{{ config(post_hook='-- note') }} {% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} UNION ALL SELECT * FROM table_c",
+                },
+                check_fails,
+                id="fallback_star_after_dashes_in_jinja",
+            ),
         ],
     )
     def test_check_model_does_not_use_select_star(self, model_override, check_fn):
@@ -503,6 +518,42 @@ class TestCheckModelHardCodedReferences:
                 {"raw_code": "{# note\nselect a from ("},
                 check_passes,
                 id="fallback_regex_scan_no_reference",
+            ),
+            # Control flow makes the SQL unparseable, so these reach the regex scan.
+            pytest.param(
+                {
+                    "raw_code": "{% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} -- FROM sch.tbl",
+                },
+                check_passes,
+                id="fallback_ignores_line_comment",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} /* FROM sch.tbl */",
+                },
+                check_passes,
+                id="fallback_ignores_block_comment",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} {# FROM sch.tbl #}",
+                },
+                check_passes,
+                id="fallback_ignores_jinja_comment",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} -- note\nUNION ALL SELECT c FROM sch.tbl",
+                },
+                check_fails,
+                id="fallback_reference_after_comment",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{{ config(post_hook='-- note') }}{% if true %}SELECT a FROM {{ ref('m') }}{% else %}SELECT b FROM {{ ref('n') }}{% endif %} UNION ALL SELECT c FROM sch.tbl",
+                },
+                check_fails,
+                id="fallback_reference_after_dashes_in_jinja",
             ),
             pytest.param(
                 {"raw_code": "SELECT * FROM myschema.my_table"},
