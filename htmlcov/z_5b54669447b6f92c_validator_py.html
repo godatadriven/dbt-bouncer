@@ -67,7 +67,7 @@
             <a id="nextFileLink" class="nav" href="z_d800d525ef543ee0_context_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-17 16:22 +0000
+            created at 2026-12-17 16:34 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -448,9 +448,9 @@
     <p class="run run2"><span class="n"><a id="t364" href="#t364">364</a></span><span class="t">        <span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t365" href="#t365">365</a></span><span class="t">        <span class="key">return</span> <span class="nam">issues</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t366" href="#t366">366</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t367" href="#t367">367</a></span><span class="t">    <span class="key">from</span> <span class="nam">dbt_bouncer</span><span class="op">.</span><span class="nam">utils</span> <span class="key">import</span> <span class="nam">_get_check_module_map_cached</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t367" href="#t367">367</a></span><span class="t">    <span class="key">from</span> <span class="nam">dbt_bouncer</span><span class="op">.</span><span class="nam">utils</span> <span class="key">import</span> <span class="nam">get_check_module_map</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t368" href="#t368">368</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t369" href="#t369">369</a></span><span class="t">    <span class="nam">known_names</span> <span class="op">=</span> <span class="nam">_get_check_module_map_cached</span><span class="op">(</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t369" href="#t369">369</a></span><span class="t">    <span class="nam">known_names</span> <span class="op">=</span> <span class="nam">get_check_module_map</span><span class="op">(</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t370" href="#t370">370</a></span><span class="t">    <span class="nam">registry</span><span class="op">:</span> <span class="nam">dict</span><span class="op">[</span><span class="nam">str</span><span class="op">,</span> <span class="nam">type</span><span class="op">[</span><span class="nam">BaseCheck</span><span class="op">]</span><span class="op">]</span> <span class="op">|</span> <span class="key">None</span> <span class="op">=</span> <span class="key">None</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t371" href="#t371">371</a></span><span class="t">    <span class="nam">valid_categories</span> <span class="op">=</span> <span class="nam">set</span><span class="op">(</span><span class="nam">CheckCategory</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t372" href="#t372">372</a></span><span class="t">    <span class="key">for</span> <span class="nam">category</span> <span class="key">in</span> <span class="nam">valid_categories</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
@@ -984,9 +984,9 @@
     <p class="run"><span class="n"><a id="t900" href="#t900">900</a></span><span class="t">        <span class="key">return</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t901" href="#t901">901</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t902" href="#t902">902</a></span><span class="t">    <span class="com"># Only on a write (a cache miss), so a warm run does not scan the directory.</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t903" href="#t903">903</a></span><span class="t">    <span class="key">from</span> <span class="nam">dbt_bouncer</span><span class="op">.</span><span class="nam">utils</span> <span class="key">import</span> <span class="nam">prune_expired_conf_cache_files</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t903" href="#t903">903</a></span><span class="t">    <span class="key">from</span> <span class="nam">dbt_bouncer</span><span class="op">.</span><span class="nam">utils</span> <span class="key">import</span> <span class="nam">prune_expired_cache_files</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t904" href="#t904">904</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t905" href="#t905">905</a></span><span class="t">    <span class="nam">prune_expired_conf_cache_files</span><span class="op">(</span><span class="nam">cache_path</span><span class="op">.</span><span class="nam">parent</span><span class="op">,</span> <span class="nam">keep</span><span class="op">=</span><span class="nam">cache_path</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t905" href="#t905">905</a></span><span class="t">    <span class="nam">prune_expired_cache_files</span><span class="op">(</span><span class="nam">cache_path</span><span class="op">.</span><span class="nam">parent</span><span class="op">,</span> <span class="str">&quot;conf_*.json&quot;</span><span class="op">,</span> <span class="nam">keep</span><span class="op">=</span><span class="nam">cache_path</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t906" href="#t906">906</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t907" href="#t907">907</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t908" href="#t908">908</a></span><span class="t"><span class="key">def</span> <span class="nam">_resolve_rule_code_entry</span><span class="op">(</span>&nbsp;</span><span class="r"></span></p>
@@ -1085,11 +1085,11 @@
     <p class="pln"><span class="n"><a id="t1001" href="#t1001">1001</a></span><span class="t"><span class="str">    &quot;&quot;&quot;</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t1002" href="#t1002">1002</a></span><span class="t">    <span class="key">from</span> <span class="nam">dbt_bouncer</span><span class="op">.</span><span class="nam">configuration_file</span><span class="op">.</span><span class="nam">parser</span> <span class="key">import</span> <span class="nam">_get_category</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t1003" href="#t1003">1003</a></span><span class="t">    <span class="key">from</span> <span class="nam">dbt_bouncer</span><span class="op">.</span><span class="nam">utils</span> <span class="key">import</span> <span class="op">(</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t1004" href="#t1004">1004</a></span><span class="t">        <span class="nam">_get_check_module_map_cached</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t1004" href="#t1004">1004</a></span><span class="t">        <span class="nam">get_check_module_map</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t1005" href="#t1005">1005</a></span><span class="t">        <span class="nam">get_check_objects_for_names</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t1006" href="#t1006">1006</a></span><span class="t">    <span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1007" href="#t1007">1007</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t1008" href="#t1008">1008</a></span><span class="t">    <span class="nam">module_map</span> <span class="op">=</span> <span class="nam">_get_check_module_map_cached</span><span class="op">(</span><span class="nam">custom_checks_dir</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t1008" href="#t1008">1008</a></span><span class="t">    <span class="nam">module_map</span> <span class="op">=</span> <span class="nam">get_check_module_map</span><span class="op">(</span><span class="nam">custom_checks_dir</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t1009" href="#t1009">1009</a></span><span class="t">    <span class="nam">categories</span> <span class="op">=</span> <span class="op">{</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t1010" href="#t1010">1010</a></span><span class="t">        <span class="nam">name</span><span class="op">:</span> <span class="nam">module_map</span><span class="op">[</span><span class="nam">name</span><span class="op">]</span><span class="op">[</span><span class="str">&quot;category&quot;</span><span class="op">]</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t1011" href="#t1011">1011</a></span><span class="t">        <span class="key">for</span> <span class="nam">name</span> <span class="key">in</span> <span class="nam">check_names</span>&nbsp;</span><span class="r"></span></p>
@@ -1439,7 +1439,7 @@
             <a class="nav" href="z_d800d525ef543ee0_context_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.18.0">coverage.py v7.18.0</a>,
-            created at 2026-12-17 16:22 +0000
+            created at 2026-12-17 16:34 +0000
         </p>
     </div>
 </footer>

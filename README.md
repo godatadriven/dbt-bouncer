@@ -88,14 +88,14 @@
 | src/dbt\_bouncer/reporting/github\_pr\_comment.py           |       90 |        0 |       20 |        0 |     100% |           |
 | src/dbt\_bouncer/reporting/logger.py                        |       39 |        0 |        6 |        0 |     100% |           |
 | src/dbt\_bouncer/reporting/reporter.py                      |      104 |        0 |       32 |        0 |     100% |           |
-| src/dbt\_bouncer/runner.py                                  |      240 |        0 |       92 |        0 |     100% |           |
+| src/dbt\_bouncer/runner.py                                  |      232 |        0 |       86 |        0 |     100% |           |
 | src/dbt\_bouncer/selectors.py                               |      146 |        0 |       66 |        0 |     100% |           |
 | src/dbt\_bouncer/sql\_utils.py                              |       51 |        0 |       18 |        0 |     100% |           |
 | src/dbt\_bouncer/testing.py                                 |       92 |        0 |       26 |        0 |     100% |           |
 | src/dbt\_bouncer/types.py                                   |       73 |        0 |       24 |        0 |     100% |           |
-| src/dbt\_bouncer/utils.py                                   |      424 |        0 |      164 |        0 |     100% |           |
+| src/dbt\_bouncer/utils.py                                   |      417 |        0 |      158 |        0 |     100% |           |
 | src/dbt\_bouncer/version.py                                 |        2 |        0 |        0 |        0 |     100% |           |
-| **TOTAL**                                                   | **5662** |    **0** | **1946** |    **0** | **100%** |           |
+| **TOTAL**                                                   | **5647** |    **0** | **1934** |    **0** | **100%** |           |
 
 
 ## Setup coverage badge
