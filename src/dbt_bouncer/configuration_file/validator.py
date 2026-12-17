@@ -364,9 +364,9 @@ def lint_config_file(config_file_path: Path) -> list[dict[str, Any]]:
         )
         return issues
 
-    from dbt_bouncer.utils import _get_check_module_map_cached
+    from dbt_bouncer.utils import get_check_module_map
 
-    known_names = _get_check_module_map_cached()
+    known_names = get_check_module_map()
     registry: dict[str, type[BaseCheck]] | None = None
     valid_categories = set(CheckCategory)
     for category in valid_categories:
@@ -900,9 +900,9 @@ def _write_cached_conf(cache_path: Path, bouncer_config: "DbtBouncerConfBase") -
         return
 
     # Only on a write (a cache miss), so a warm run does not scan the directory.
-    from dbt_bouncer.utils import prune_expired_conf_cache_files
+    from dbt_bouncer.utils import prune_expired_cache_files
 
-    prune_expired_conf_cache_files(cache_path.parent, keep=cache_path)
+    prune_expired_cache_files(cache_path.parent, "conf_*.json", keep=cache_path)
 
 
 def _resolve_rule_code_entry(
@@ -1001,11 +1001,11 @@ def _check_category_by_name(
     """
     from dbt_bouncer.configuration_file.parser import _get_category
     from dbt_bouncer.utils import (
-        _get_check_module_map_cached,
+        get_check_module_map,
         get_check_objects_for_names,
     )
 
-    module_map = _get_check_module_map_cached(custom_checks_dir)
+    module_map = get_check_module_map(custom_checks_dir)
     categories = {
         name: module_map[name]["category"]
         for name in check_names

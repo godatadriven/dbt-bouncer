@@ -768,7 +768,7 @@ def get_cache_dir() -> Path:
     return Path.home() / ".cache" / "dbt-bouncer"
 
 
-def _get_check_module_map_cached(
+def get_check_module_map(
     custom_checks_dir: Path | None = None,
 ) -> dict[str, dict[str, str]]:
     """Get the check name -> module mapping, using disk cache.
@@ -807,54 +807,37 @@ def _get_check_module_map_cached(
         tmp_file = cache_dir / f".{cache_file.name}.{os.getpid()}.tmp"
         tmp_file.write_bytes(json_utils.dumps(mapping))
         tmp_file.replace(cache_file)
-        if custom_checks_dir is None:
-            _prune_stale_cache_files(cache_dir, keep=cache_file)
+        prune_expired_cache_files(cache_dir, "check_registry_*.json", keep=cache_file)
     except OSError:
         pass  # Can't write cache (e.g. read-only filesystem), continue without it
 
     return mapping
 
 
-def _prune_stale_cache_files(cache_dir: Path, keep: Path) -> None:
-    """Delete other ``check_registry_*.json`` files in ``cache_dir``.
+# A cache file not written for this long is deleted on the next cache write.
+_CACHE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60
 
-    Why: in editable installs the version is ``"0.0.0"`` and the fingerprint
-    component changes whenever check files are touched, so stale files
-    accumulate over time without ever being reused.
+
+def prune_expired_cache_files(cache_dir: Path, pattern: str, keep: Path) -> None:
+    """Delete files in ``cache_dir`` matching ``pattern`` that are past the maximum age.
+
+    Why: each config edit (``conf_*.json``), and each custom-check edit or
+    editable-install change (``check_registry_*.json``), writes a new cache file
+    and leaves the old one behind, never read again.
+
+    Pruning is by age only, not by dbt-bouncer version or fingerprint. Two
+    projects that pin different versions, or use different custom-check
+    directories, share this directory, and a prune of every other file would
+    make each one delete the other's files on every run.
 
     Args:
-        cache_dir: Directory holding cached registry files.
+        cache_dir: Directory holding the cache files.
+        pattern: Glob pattern for the cache files to consider.
         keep: The freshly-written cache file to retain.
 
     """
-    for f in cache_dir.glob("check_registry_*.json"):
-        if f == keep:
-            continue
-        with contextlib.suppress(OSError):
-            f.unlink()
-
-
-# A conf cache file not written for this long is deleted on the next cache write.
-_CONF_CACHE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60
-
-
-def prune_expired_conf_cache_files(cache_dir: Path, keep: Path) -> None:
-    """Delete ``conf_*.json`` files in ``cache_dir`` that are past the maximum age.
-
-    Why: every distinct config file content gets its own cache file, so each
-    edit of a config leaves a file behind that is never read again.
-
-    Pruning is by age only, not by dbt-bouncer version. Two projects that pin
-    different versions share this directory, and a prune by version would make
-    each one delete the other's files on every run.
-
-    Args:
-        cache_dir: Directory holding cached conf files.
-        keep: The freshly-written cache file to retain.
-
-    """
-    cutoff = time.time() - _CONF_CACHE_MAX_AGE_SECONDS
-    for f in cache_dir.glob("conf_*.json"):
+    cutoff = time.time() - _CACHE_MAX_AGE_SECONDS
+    for f in cache_dir.glob(pattern):
         if f == keep:
             continue
         # Another process can delete the file between the glob and the stat.
@@ -885,7 +868,7 @@ def get_check_objects_for_names(
         list[type[BaseCheck]]: List of check classes for the requested names.
 
     """
-    module_map = _get_check_module_map_cached(custom_checks_dir)
+    module_map = get_check_module_map(custom_checks_dir)
 
     # Check if all requested names are in the cache
     missing = check_names - module_map.keys()
@@ -1080,7 +1063,7 @@ def lookup_check_class(
         type[BaseCheck] | None: The matching check class, or ``None`` if unknown.
 
     """
-    module_map = _get_check_module_map_cached(custom_checks_dir)
+    module_map = get_check_module_map(custom_checks_dir)
     if check in module_map:
         for cls in get_check_objects_for_names(
             frozenset({check}), custom_checks_dir=custom_checks_dir

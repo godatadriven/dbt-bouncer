@@ -38,17 +38,17 @@ def cache_dir(monkeypatch, tmp_path):
 
 
 class TestCheckModuleMapCache:
-    """Tests for the disk cache behind `_get_check_module_map_cached`."""
+    """Tests for the disk cache behind `get_check_module_map`."""
 
     def test_corrupt_cache_is_rebuilt(self, caplog, monkeypatch, cache_dir):
         """A cache file that is not valid JSON is discarded and the map rebuilt."""
         monkeypatch.setattr(utils, "_build_check_module_map", lambda: FAKE_MAP)
-        assert utils._get_check_module_map_cached() == FAKE_MAP
+        assert utils.get_check_module_map() == FAKE_MAP
         (cache_file,) = cache_dir.glob("check_registry_*.json")
         cache_file.write_bytes(b"{not json")
 
         with caplog.at_level(logging.DEBUG):
-            assert utils._get_check_module_map_cached() == FAKE_MAP
+            assert utils.get_check_module_map() == FAKE_MAP
 
         assert "Check registry cache corrupted, rebuilding." in caplog.text
 
@@ -60,20 +60,20 @@ class TestCheckModuleMapCache:
         monkeypatch.setattr(utils, "get_cache_dir", lambda: blocked)
         monkeypatch.setattr(utils, "_build_check_module_map", lambda: FAKE_MAP)
 
-        assert utils._get_check_module_map_cached() == FAKE_MAP
+        assert utils.get_check_module_map() == FAKE_MAP
 
     @pytest.mark.usefixtures("cache_dir")
     def test_second_call_reads_from_disk(self, monkeypatch):
         """A valid cache file short-circuits the rebuild."""
         monkeypatch.setattr(utils, "_build_check_module_map", lambda: FAKE_MAP)
-        utils._get_check_module_map_cached()
+        utils.get_check_module_map()
 
         def _fail():
             raise AssertionError("_build_check_module_map should not be called again")
 
         monkeypatch.setattr(utils, "_build_check_module_map", _fail)
 
-        assert utils._get_check_module_map_cached() == FAKE_MAP
+        assert utils.get_check_module_map() == FAKE_MAP
 
 
 class TestGetCheckObjectsForNames:
@@ -83,7 +83,7 @@ class TestGetCheckObjectsForNames:
         """A mapped module that will not import warns and yields no checks, rather than aborting the run."""
         monkeypatch.setattr(
             utils,
-            "_get_check_module_map_cached",
+            "get_check_module_map",
             lambda _custom_checks_dir=None: {
                 "check_fake": {
                     "module": "dbt_bouncer.checks.definitely_not_a_module",
@@ -105,7 +105,7 @@ class TestGetCheckObjectsForNames:
         """A requested name the cache does not know about triggers the full scan."""
         sentinel = [object()]
         monkeypatch.setattr(
-            utils, "_get_check_module_map_cached", lambda _custom_checks_dir=None: {}
+            utils, "get_check_module_map", lambda _custom_checks_dir=None: {}
         )
         monkeypatch.setattr(
             utils, "get_check_objects", lambda _custom_checks_dir=None: sentinel
@@ -121,7 +121,7 @@ class TestGetCheckObjectsForNames:
         """A name present in the cache imports just the module that holds it."""
         monkeypatch.setattr(
             utils,
-            "_get_check_module_map_cached",
+            "get_check_module_map",
             lambda _custom_checks_dir=None: FAKE_MAP,
         )
 
@@ -136,7 +136,7 @@ class TestGetCheckObjectsForNames:
         """Custom checks load on the fast path and a class seen twice is returned once."""
         monkeypatch.setattr(
             utils,
-            "_get_check_module_map_cached",
+            "get_check_module_map",
             lambda _custom_checks_dir=None: FAKE_MAP,
         )
         custom_dirs: list = []

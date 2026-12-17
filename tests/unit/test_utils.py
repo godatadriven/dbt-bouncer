@@ -915,23 +915,40 @@ def test_compute_cache_fingerprint_changes_when_internal_checks_change():
         _internal_checks_digest.cache_clear()
 
 
-def test_prune_stale_cache_files_keeps_only_active(tmp_path):
-    """Writing a cache file deletes any sibling ``check_registry_*.json`` files."""
-    from dbt_bouncer.utils import _prune_stale_cache_files
+@pytest.mark.parametrize("custom_checks", [False, True])
+def test_get_check_module_map_prunes_only_expired_registry_files(
+    custom_checks, monkeypatch, tmp_path
+):
+    """A cache write deletes expired ``check_registry_*.json`` files, with or without custom checks.
 
-    stale_a = tmp_path / "check_registry_0.0.0_aaaaaaaa.json"
-    stale_b = tmp_path / "check_registry_1.2.3_bbbbbbbb.json"
-    keep = tmp_path / "check_registry_0.0.0_cccccccc.json"
-    unrelated = tmp_path / "other_file.json"
-    for f in (stale_a, stale_b, keep, unrelated):
+    Recent registry files from another version or custom-check directory stay,
+    so two projects that share the cache directory do not delete each other's
+    files on every run.
+    """
+    import time
+
+    from dbt_bouncer import utils
+
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    monkeypatch.setenv("DBT_BOUNCER_CACHE_DIR", str(cache_dir))
+    monkeypatch.setattr(utils, "_build_check_module_map", dict)
+    custom_checks_dir = tmp_path / "my_checks" if custom_checks else None
+    if custom_checks_dir is not None:
+        custom_checks_dir.mkdir()
+
+    expired_mtime = time.time() - utils._CACHE_MAX_AGE_SECONDS - 60
+    expired = cache_dir / "check_registry_1.2.3_aaaaaaaa.json"
+    recent_other = cache_dir / "check_registry_1.2.3_bbbbbbbb.json"
+    for f in (expired, recent_other):
         f.write_bytes(b"{}")
+    os.utime(expired, (expired_mtime, expired_mtime))
 
-    _prune_stale_cache_files(tmp_path, keep=keep)
+    utils.get_check_module_map(custom_checks_dir)
 
-    assert keep.exists()
-    assert unrelated.exists()
-    assert not stale_a.exists()
-    assert not stale_b.exists()
+    assert not expired.exists()
+    assert recent_other.exists()
+    assert len(list(cache_dir.glob("check_registry_*.json"))) == 2
 
 
 _TRICKY_KEYS = st.one_of(
@@ -1169,16 +1186,16 @@ class TestUtilsProperties:
         assert lookup_check_class(candidate) is get_check_registry().get(candidate)
 
 
-def test_prune_expired_conf_cache_files_deletes_only_old_conf_files(tmp_path):
-    """Only ``conf_*.json`` files past the maximum age are deleted."""
+def test_prune_expired_cache_files_deletes_only_old_matching_files(tmp_path):
+    """Only files that match the pattern and are past the maximum age are deleted."""
     import time
 
     from dbt_bouncer.utils import (
-        _CONF_CACHE_MAX_AGE_SECONDS,
-        prune_expired_conf_cache_files,
+        _CACHE_MAX_AGE_SECONDS,
+        prune_expired_cache_files,
     )
 
-    expired_mtime = time.time() - _CONF_CACHE_MAX_AGE_SECONDS - 60
+    expired_mtime = time.time() - _CACHE_MAX_AGE_SECONDS - 60
     expired = tmp_path / "conf_0.0.0_aaaaaaaaaaaaaaaa.json"
     expired_other_version = tmp_path / "conf_1.2.3_bbbbbbbbbbbbbbbb.json"
     expired_keep = tmp_path / "conf_0.0.0_cccccccccccccccc.json"
@@ -1198,7 +1215,7 @@ def test_prune_expired_conf_cache_files_deletes_only_old_conf_files(tmp_path):
     for f in (expired, expired_other_version, expired_keep, expired_registry):
         os.utime(f, (expired_mtime, expired_mtime))
 
-    prune_expired_conf_cache_files(tmp_path, keep=expired_keep)
+    prune_expired_cache_files(tmp_path, "conf_*.json", keep=expired_keep)
 
     assert not expired.exists()
     assert not expired_other_version.exists()
@@ -1227,7 +1244,7 @@ def test_lookup_check_class_falls_back_on_stale_module_map(monkeypatch):
 
     monkeypatch.setattr(
         utils_mod,
-        "_get_check_module_map_cached",
+        "get_check_module_map",
         lambda _dir=None: {
             "check_stale_entry": {
                 "module": "dbt_bouncer.checks.manifest.models.naming",

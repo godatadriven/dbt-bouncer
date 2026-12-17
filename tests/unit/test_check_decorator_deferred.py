@@ -15,7 +15,7 @@ from dbt_bouncer.check_framework.decorator import (
 )
 from dbt_bouncer.utils import (
     _extract_checks_from_module,
-    _get_check_module_map_cached,
+    get_check_module_map,
     get_check_objects_for_names,
 )
 
@@ -145,7 +145,7 @@ def test_get_check_objects_for_names_builds_only_requested(monkeypatch):
     package = importlib.import_module("dbt_bouncer.checks.manifest")
     original = importlib.import_module(module_name)
     # Build the name-to-module map now: building it imports every module eagerly.
-    _get_check_module_map_cached(None)
+    get_check_module_map(None)
     # Restore the original module (and the package attribute) after the test.
     monkeypatch.delitem(sys.modules, module_name)
     monkeypatch.setattr(package, "check_seeds", original)
@@ -166,7 +166,7 @@ def test_get_check_objects_for_names_builds_checks_deferred_earlier(monkeypatch)
     module_name = "dbt_bouncer.checks.manifest.check_seeds"
     package = importlib.import_module("dbt_bouncer.checks.manifest")
     monkeypatch.setattr(package, "check_seeds", importlib.import_module(module_name))
-    _get_check_module_map_cached(None)
+    get_check_module_map(None)
     monkeypatch.delitem(sys.modules, module_name)
 
     get_check_objects_for_names(frozenset({"check_seed_names"}))
