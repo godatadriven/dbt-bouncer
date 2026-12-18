@@ -45,7 +45,7 @@ dbt-bouncer list --group manifest_checks
 | `SE` | Seeds | `manifest_checks` | 7 |
 | `SM` | Semantic models | `manifest_checks` | 1 |
 | `SN` | Snapshots | `manifest_checks` | 7 |
-| `SO` | Sources | `manifest_checks` | 18 |
+| `SO` | Sources | `manifest_checks` | 19 |
 | `TE` | Tests | `manifest_checks` | 4 |
 | `UT` | Unit tests | `manifest_checks` | 3 |
 
@@ -247,6 +247,7 @@ dbt-bouncer list --group manifest_checks
 | `SO016` | `check_source_has_tests` | Sources must have a minimum number of tests. |
 | `SO017` | `check_source_top_level_description_populated` | Sources must have a populated description on the top-level `sources:` entry. |
 | `SO018` | `check_source_meta_matches_schema` | The `meta` config for sources must match the specified JSON Schema. |
+| `SO019` | `check_source_has_own_properties_file` | Each source must be declared in a properties file of its own, named after it. |
 
 ## Tests (`TE`)
 
