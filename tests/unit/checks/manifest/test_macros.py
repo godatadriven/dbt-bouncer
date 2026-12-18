@@ -112,6 +112,39 @@ class TestCheckMacroArgumentsDescriptionPopulated:
             pytest.param(
                 {
                     "arguments": [
+                        {"name": "model", "description": "The model under test."},
+                        {"name": "column_name", "description": "The column to check."},
+                        {"name": "max_value", "description": ""},
+                    ],
+                    "macro_sql": "{% test at_most(model, column_name, max_value=10) %}\nselect * from {{ model }} where {{ column_name }} > {{ max_value }}\n{% endtest %}",
+                    "name": "test_at_most",
+                    "original_file_path": "macros/at_most.sql",
+                    "unique_id": "macro.package_name.test_at_most",
+                },
+                check_fails,
+                id="test_macro_argument_with_default_missing_description",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "model", "description": "The model under test."},
+                        {"name": "column_name", "description": "The column to check."},
+                        {
+                            "name": "max_value",
+                            "description": "The largest value allowed.",
+                        },
+                    ],
+                    "macro_sql": "{% test at_most(model, column_name, max_value=10) %}\nselect * from {{ model }} where {{ column_name }} > {{ max_value }}\n{% endtest %}",
+                    "name": "test_at_most",
+                    "original_file_path": "macros/at_most.sql",
+                    "unique_id": "macro.package_name.test_at_most",
+                },
+                check_passes,
+                id="test_macro_argument_with_default",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
                         {"name": "arg_1", "description": "n/a"},
                     ],
                     "macro_sql": "{% macro no_makes_sense(arg_1) %} select {{ arg_1 }} from table {% endmacro %}",
@@ -634,6 +667,18 @@ class TestCheckMacroMaxNumberOfArguments:
                 2,
                 check_fails,
                 id="generic_test_counts_signature_arguments",
+            ),
+            pytest.param(
+                # Arguments with defaults count too (here: 4, over a limit of 3).
+                {
+                    "macro_sql": "{% test at_most(model, column_name, max_value=10, inclusive=true) %}\nselect 1\n{% endtest %}",
+                    "name": "test_at_most",
+                    "original_file_path": "macros/at_most.sql",
+                    "unique_id": "macro.package_name.test_at_most",
+                },
+                3,
+                check_fails,
+                id="generic_test_counts_arguments_with_defaults",
             ),
         ],
     )
