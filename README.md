@@ -46,7 +46,7 @@
 | src/dbt\_bouncer/checks/manifest/models/versioning.py       |       29 |        0 |       14 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/sources/\_\_init\_\_.py    |        0 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/sources/description.py     |       15 |        0 |        4 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/sources/directories.py     |       27 |        0 |       10 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/sources/directories.py     |       34 |        0 |       12 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/sources/freshness.py       |       11 |        0 |        4 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/sources/lineage.py         |       36 |        0 |       10 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/sources/loader.py          |        5 |        0 |        2 |        0 |     100% |           |
@@ -76,7 +76,7 @@
 | src/dbt\_bouncer/configuration\_file/parser.py              |       57 |        0 |       10 |        0 |     100% |           |
 | src/dbt\_bouncer/configuration\_file/validator.py           |      467 |        0 |      190 |        0 |     100% |           |
 | src/dbt\_bouncer/context.py                                 |       62 |        0 |        0 |        0 |     100% |           |
-| src/dbt\_bouncer/enums.py                                   |      242 |        0 |        0 |        0 |     100% |           |
+| src/dbt\_bouncer/enums.py                                   |      243 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/exceptions.py                              |        6 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/executor.py                                |       60 |        0 |       18 |        0 |     100% |           |
 | src/dbt\_bouncer/json\_utils.py                             |       37 |        0 |       12 |        0 |     100% |           |
@@ -95,7 +95,7 @@
 | src/dbt\_bouncer/types.py                                   |       73 |        0 |       24 |        0 |     100% |           |
 | src/dbt\_bouncer/utils.py                                   |      417 |        0 |      158 |        0 |     100% |           |
 | src/dbt\_bouncer/version.py                                 |        2 |        0 |        0 |        0 |     100% |           |
-| **TOTAL**                                                   | **5698** |    **0** | **1966** |    **0** | **100%** |           |
+| **TOTAL**                                                   | **5706** |    **0** | **1968** |    **0** | **100%** |           |
 
 
 ## Setup coverage badge
