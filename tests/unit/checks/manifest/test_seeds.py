@@ -598,3 +598,299 @@ class TestCheckSeedNames:
                 seed={"name": "raw_customers"},
                 seed_name_pattern="(unclosed",
             )
+
+
+def _seed_at(original_file_path: str, patch_path: str | None) -> dict:
+    """Build a seed override dict from its `original_file_path` and `patch_path`.
+
+    The seed is named after its CSV file, and `path` drops the leading `seeds/`
+    segment, matching how dbt populates the fields.
+
+    Returns:
+        dict: A manifest seed node dict.
+
+    """
+    name = original_file_path.rsplit("/", 1)[-1].removesuffix(".csv")
+    return {
+        "name": name,
+        "original_file_path": original_file_path,
+        "patch_path": patch_path,
+        "path": original_file_path.removeprefix("seeds/"),
+        "unique_id": f"seed.package_name.{name}",
+    }
+
+
+class TestCheckSeedPropertyFileLocation:
+    @pytest.mark.parametrize(
+        ("seed_overrides", "check_fn"),
+        [
+            pytest.param(
+                _seed_at("seeds/country_codes.csv", "package_name://seeds/_seeds.yml"),
+                check_passes,
+                id="root_shared_file",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "package_name://seeds/lookups/_lookups__seeds.yml",
+                ),
+                check_passes,
+                id="nested_shared_file",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/geo/country_codes.csv",
+                    "package_name://seeds/lookups/geo/_lookups_geo__seeds.yml",
+                ),
+                check_passes,
+                id="two_level_nested_shared_file",
+            ),
+            pytest.param(
+                # The first directory is the seed path, whatever its name.
+                _seed_at(
+                    "data/lookups/country_codes.csv",
+                    "package_name://data/lookups/_lookups__seeds.yml",
+                ),
+                check_passes,
+                id="custom_seed_path",
+            ),
+            pytest.param(
+                {
+                    **_seed_at(
+                        "seeds/lookups/country_codes.csv",
+                        "package_name://seeds\\lookups\\_lookups__seeds.yml",
+                    ),
+                    "original_file_path": "seeds\\lookups\\country_codes.csv",
+                },
+                check_passes,
+                id="windows_separators",
+            ),
+            pytest.param(
+                _seed_at("seeds/country_codes.csv", "package_name://seeds/seeds.yml"),
+                check_fails,
+                id="root_no_underscore",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/country_codes.csv", "package_name://seeds/country_codes.yml"
+                ),
+                check_fails,
+                id="root_per_seed_file",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "package_name://seeds/lookups/lookups__seeds.yml",
+                ),
+                check_fails,
+                id="nested_no_underscore",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "package_name://seeds/lookups/_other__seeds.yml",
+                ),
+                check_fails,
+                id="nested_missing_substring",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "package_name://seeds/lookups/_lookups__models.yml",
+                ),
+                check_fails,
+                id="nested_wrong_suffix",
+            ),
+            pytest.param(
+                _seed_at("seeds/country_codes.csv", None),
+                check_fails,
+                id="missing_patch_path",
+            ),
+            pytest.param(
+                _seed_at("seeds/country_codes.csv", ""),
+                check_fails,
+                id="empty_patch_path",
+            ),
+        ],
+    )
+    def test_check_seed_property_file_location(self, seed_overrides, check_fn):
+        check_fn("check_seed_property_file_location", seed=seed_overrides)
+
+    @pytest.mark.parametrize(
+        ("seed_overrides", "match"),
+        [
+            pytest.param(
+                _seed_at("seeds/country_codes.csv", "package_name://seeds/seeds.yml"),
+                r"\(`seeds\.yml`\) should be `_seeds\.yml`\.",
+                id="root",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "package_name://seeds/lookups/lookups__seeds.yml",
+                ),
+                r"does not start with an underscore",
+                id="missing_leading_underscore",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "package_name://seeds/lookups/_other__seeds.yml",
+                ),
+                r"does not contain the expected substring \(`_lookups`\)",
+                id="missing_expected_substring",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "package_name://seeds/lookups/_lookups__models.yml",
+                ),
+                r"does not end with `__seeds\.yml`",
+                id="wrong_suffix",
+            ),
+        ],
+    )
+    def test_per_directory_failure_messages(self, seed_overrides, match):
+        check_fails(
+            "check_seed_property_file_location", seed=seed_overrides, match=match
+        )
+
+
+class TestCheckSeedPropertyFileLocationPerSeedLayout:
+    @pytest.mark.parametrize(
+        ("seed_overrides", "check_fn"),
+        [
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "package_name://seeds/lookups/country_codes.yml",
+                ),
+                check_passes,
+                id="own_file_beside_seed",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/country_codes.csv", "package_name://seeds/country_codes.yml"
+                ),
+                check_passes,
+                id="own_file_in_root",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "seeds/lookups/country_codes.yml",
+                ),
+                check_passes,
+                id="own_file_without_package_prefix",
+            ),
+            pytest.param(
+                {
+                    **_seed_at(
+                        "seeds/lookups/country_codes.csv",
+                        "package_name://seeds\\lookups\\country_codes.yml",
+                    ),
+                    "original_file_path": "seeds\\lookups\\country_codes.csv",
+                },
+                check_passes,
+                id="own_file_windows_separators",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "package_name://seeds/lookups/_lookups__seeds.yml",
+                ),
+                check_fails,
+                id="per_directory_file",
+            ),
+            pytest.param(
+                # A file named after one seed that also documents another fails
+                # for the other.
+                _seed_at(
+                    "seeds/lookups/currency_codes.csv",
+                    "package_name://seeds/lookups/country_codes.yml",
+                ),
+                check_fails,
+                id="another_seeds_file",
+            ),
+            pytest.param(
+                # Named after the seed, but not beside it.
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "package_name://seeds/country_codes.yml",
+                ),
+                check_fails,
+                id="own_name_in_another_directory",
+            ),
+            pytest.param(
+                _seed_at(
+                    "seeds/lookups/country_codes.csv",
+                    "package_name://seeds/lookups/country_codes.yaml",
+                ),
+                check_fails,
+                id="yaml_extension",
+            ),
+        ],
+    )
+    def test_check_seed_property_file_location_per_seed(self, seed_overrides, check_fn):
+        check_fn(
+            "check_seed_property_file_location",
+            layout="per_seed",
+            seed=seed_overrides,
+        )
+
+    def test_per_seed_failure_message(self):
+        check_fails(
+            "check_seed_property_file_location",
+            layout="per_seed",
+            seed=_seed_at(
+                "seeds/lookups/currency_codes.csv",
+                "package_name://seeds/lookups/country_codes.yml",
+            ),
+            match=(
+                r"`currency_codes` is documented in `seeds/lookups/country_codes\.yml`, "
+                r"not in `seeds/lookups/currency_codes\.yml`"
+            ),
+        )
+
+    def test_per_seed_fails_a_seed_with_no_file_of_its_own(self):
+        check_fails(
+            "check_seed_property_file_location",
+            layout="per_seed",
+            seed={
+                **_seed_at("", "package_name://seeds/country_codes.yml"),
+                "name": "country_codes",
+                "unique_id": "seed.package_name.country_codes",
+            },
+            match=r"`country_codes` has no file of its own in the manifest",
+        )
+
+    @pytest.mark.parametrize(
+        "layout",
+        [
+            pytest.param("per_directory", id="per_directory"),
+            pytest.param("per_seed", id="per_seed"),
+        ],
+    )
+    def test_undocumented_seed_fails_for_every_layout(self, layout):
+        check_fails(
+            "check_seed_property_file_location",
+            layout=layout,
+            seed=_seed_at("seeds/country_codes.csv", None),
+            match=r"is not defined in a `\.yml` properties file",
+        )
+
+    def test_per_directory_is_the_default(self):
+        check_fails(
+            "check_seed_property_file_location",
+            seed=_seed_at(
+                "seeds/country_codes.csv", "package_name://seeds/country_codes.yml"
+            ),
+        )
+
+    def test_invalid_layout_rejected(self):
+        with pytest.raises(ValueError, match="per_seed"):
+            check_passes(
+                "check_seed_property_file_location",
+                layout="per_model",
+                seed={},
+            )

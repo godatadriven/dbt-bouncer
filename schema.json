@@ -4034,7 +4034,7 @@
     },
     "CheckMacroPropertyFileLocation": {
       "additionalProperties": false,
-      "description": "Macro properties files must follow the guidance provided by dbt [here](https://docs.getdbt.com/best-practices/how-we-structure/5-the-rest-of-the-project#how-we-use-the-other-folders).\n\n!!! info \"Rationale\"\n\n    dbt's official project structure guidance recommends placing macro property files in predictable, consistently named YAML files alongside the macros they describe. Projects that scatter `.yml` files arbitrarily make it harder to locate documentation, run automated checks, and onboard new engineers. Enforcing the standard naming convention keeps the project structure navigable and aligned with community best practices.\n\nReceives:\n    macro (Macros): The Macros object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the macro path. Macro paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the macro path. Only macro paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_macro_property_file_location\n    ```",
+      "description": "Macro properties files must follow the configured layout.\n\n!!! info \"Rationale\"\n\n    Property files are only easy to find if their location is predictable. Two conventions are common. `per_directory` follows [dbt's project structure guidance](https://docs.getdbt.com/best-practices/how-we-structure/5-the-rest-of-the-project#how-we-use-the-other-folders): one `_macros.yml` for the macros directly in `macros/`, and one file per sub-directory named after it (e.g. `_utils__macros.yml`). `per_macro` gives each macro file its own properties file beside it (e.g. `macros/utils/cents_to_dollars.yml` for `macros/utils/cents_to_dollars.sql`), which keeps diffs small and avoids merge conflicts when several people edit different macros at once. Either works; mixing them within a project does not.\n\n!!! note \"The `per_macro` layout\"\n\n    The properties file is named after the macro's `.sql` file, not after the macro. The two can differ: dbt stores a generic test written as `{% test not_empty %}` in `tests/generic/not_empty.sql` as the macro `test_not_empty`, and its properties file is `tests/generic/not_empty.yml`. When one `.sql` file defines several macros, they are all documented in the one `.yml` named after that file, and a macro documented in another file's properties file (`date_spine.yml` documenting a macro from `utils.sql`) fails.\n\nParameters:\n    layout (Literal[\"per_directory\", \"per_macro\"]): The properties file layout to enforce. `per_directory` requires `_macros.yml` for a macro directly in the root directory, and otherwise a file that starts with an underscore, contains `_<sub>_<directories>` and ends with `__macros.yml`; generic tests under `tests/` are not checked. `per_macro` requires the properties file to be the macro's own file with `.sql` replaced by `.yml`, generic tests included: named after the file, not the macro, and in the same directory. Both the name and the directory are checked, as no other check compares a macro's directory with its properties file's. Only `.yml` is accepted, not `.yaml`. Default: `per_directory`.\n\nReceives:\n    macro (Macros): The Macros object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the macro path. Macro paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the macro path. Only macro paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_macro_property_file_location\n    ```\n    ```yaml\n    manifest_checks:\n        - name: check_macro_property_file_location\n          layout: per_macro\n    ```",
       "properties": {
         "code": {
           "const": "MA010",
@@ -4147,6 +4147,10 @@
           "default": "check_macro_property_file_location",
           "title": "Name",
           "type": "string"
+        },
+        "layout": {
+          "$ref": "#/$defs/MacroPropertiesLayout",
+          "default": "per_directory"
         }
       },
       "title": "CheckMacroPropertyFileLocation",
@@ -14488,6 +14492,130 @@
       "title": "CheckSeedNames",
       "type": "object"
     },
+    "CheckSeedPropertyFileLocation": {
+      "additionalProperties": false,
+      "description": "Seed properties files must follow the configured layout.\n\n!!! info \"Rationale\"\n\n    Property files are only easy to find if their location is predictable. Two conventions are common. `per_directory` names one file per directory after the directory it documents, as `check_macro_property_file_location` and `check_model_property_file_location` do for macros and models: `_seeds.yml` for the seeds directly in `seeds/`, `_<directory>__seeds.yml` (e.g. `_lookups__seeds.yml`) for those in a sub-directory. `per_seed` gives each seed its own properties file beside its CSV file (e.g. `seeds/lookups/country_codes.yml` for `seeds/lookups/country_codes.csv`), which keeps diffs small and avoids merge conflicts when several people edit different seeds at once. Either works; mixing them within a project does not.\n\n!!! note\n\n    [dbt's project structure guidance](https://docs.getdbt.com/best-practices/how-we-structure/5-the-rest-of-the-project) names no properties file for seeds; `per_directory` carries over its convention for macros (`_macros.yml`) and models (`_<directory>__models.yml`). As in `check_macro_property_file_location`, the first directory of the seed's path is taken to be the seed path, whatever its name, and the properties file's directory is not compared.\n\nParameters:\n    layout (Literal[\"per_directory\", \"per_seed\"]): The properties file layout to enforce. `per_directory` requires `_seeds.yml` for a seed directly in the seed path, and otherwise a file that starts with an underscore, contains `_<sub>_<directories>` and ends with `__seeds.yml`. `per_seed` requires the properties file to be the seed's own file with `.csv` replaced by `.yml`: named after the seed and in the same directory. Both the name and the directory are checked, as no other check compares a seed's directory with its properties file's. A file named after one seed that also documents others fails for those others. Only `.yml` is accepted, not `.yaml`. Default: `per_directory`.\n\nReceives:\n    seed (SeedNode): The SeedNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the seed path. Seed paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the seed path. Only seed paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_seed_property_file_location\n    ```\n    ```yaml\n    manifest_checks:\n        - name: check_seed_property_file_location\n          layout: per_seed\n    ```",
+      "properties": {
+        "code": {
+          "const": "SE008",
+          "default": "SE008",
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what the check does and why it is implemented.",
+          "title": "Description"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to exclude. A list matches if any pattern matches.",
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to include. A list matches if any pattern matches.",
+          "title": "Include"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelLanguage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models written in the specified language."
+        },
+        "materialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Materialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models with the specified materialization."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dbt-style node selector limiting which resources the check runs against (e.g. 'tag:finance', '+orders', 'stg_*,tag:critical').",
+          "title": "Selector"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckSeverity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "error",
+          "description": "Severity of the check, one of 'error' or 'warn'."
+        },
+        "name": {
+          "const": "check_seed_property_file_location",
+          "default": "check_seed_property_file_location",
+          "title": "Name",
+          "type": "string"
+        },
+        "layout": {
+          "$ref": "#/$defs/SeedPropertiesLayout",
+          "default": "per_directory"
+        }
+      },
+      "title": "CheckSeedPropertyFileLocation",
+      "type": "object"
+    },
     "CheckSemanticModelBasedOnNonPublicModels": {
       "additionalProperties": false,
       "description": "Semantic models should be based on public models only.\n\n!!! info \"Rationale\"\n\n    Semantic models define the business-level metrics and dimensions that power tools like dbt's MetricFlow. If a semantic model references a protected or private model, it creates a hidden dependency on implementation details that can break when the underlying model is refactored. Basing semantic models on public models ensures they depend on a stable, intentionally-exposed interface.\n\nReceives:\n    models (list[ModelNode]): List of ModelNode objects parsed from `manifest.json`.\n    semantic_model (SemanticModelNode): The SemanticModelNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the semantic model path (i.e the .yml file where the semantic model is configured). Semantic model paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the semantic model path (i.e the .yml file where the semantic model is configured). Only semantic model paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_semantic_model_based_on_non_public_models\n    ```",
@@ -18945,6 +19073,15 @@
       "title": "Criteria",
       "type": "string"
     },
+    "MacroPropertiesLayout": {
+      "description": "Layouts for macro properties (`.yml`) files.",
+      "enum": [
+        "per_directory",
+        "per_macro"
+      ],
+      "title": "MacroPropertiesLayout",
+      "type": "string"
+    },
     "Materialization": {
       "description": "dbt materialization strategies.",
       "enum": [
@@ -19005,6 +19142,15 @@
         "per_model"
       ],
       "title": "PropertiesLayout",
+      "type": "string"
+    },
+    "SeedPropertiesLayout": {
+      "description": "Layouts for seed properties (`.yml`) files.",
+      "enum": [
+        "per_directory",
+        "per_seed"
+      ],
+      "title": "SeedPropertiesLayout",
       "type": "string"
     }
   },
@@ -19308,6 +19454,7 @@
             "check_seed_has_unit_tests": "#/$defs/CheckSeedHasUnitTests",
             "check_seed_meta_matches_schema": "#/$defs/CheckSeedMetaMatchesSchema",
             "check_seed_names": "#/$defs/CheckSeedNames",
+            "check_seed_property_file_location": "#/$defs/CheckSeedPropertyFileLocation",
             "check_semantic_model_based_on_non_public_models": "#/$defs/CheckSemanticModelBasedOnNonPublicModels",
             "check_snapshot_description_populated": "#/$defs/CheckSnapshotDescriptionPopulated",
             "check_snapshot_has_meta_keys": "#/$defs/CheckSnapshotHasMetaKeys",
@@ -19620,6 +19767,9 @@
           },
           {
             "$ref": "#/$defs/CheckSeedNames"
+          },
+          {
+            "$ref": "#/$defs/CheckSeedPropertyFileLocation"
           },
           {
             "$ref": "#/$defs/CheckSemanticModelBasedOnNonPublicModels"

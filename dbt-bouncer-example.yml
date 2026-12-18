@@ -369,6 +369,7 @@ manifest_checks:
   - name: check_seed_names
     include: ^seeds
     seed_name_pattern: ^raw_
+  - name: check_seed_property_file_location
 
   # Semantic models
   - name: check_semantic_model_based_on_non_public_models

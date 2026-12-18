@@ -42,7 +42,7 @@ dbt-bouncer list --group manifest_checks
 | `ME` | Metadata | `manifest_checks` | 1 |
 | `MO` | Models | `manifest_checks` | 61 |
 | `RR` | Run results | `run_results_checks` | 2 |
-| `SE` | Seeds | `manifest_checks` | 7 |
+| `SE` | Seeds | `manifest_checks` | 8 |
 | `SM` | Semantic models | `manifest_checks` | 1 |
 | `SN` | Snapshots | `manifest_checks` | 7 |
 | `SO` | Sources | `manifest_checks` | 19 |
@@ -113,7 +113,7 @@ dbt-bouncer list --group manifest_checks
 | `MA007` | `check_macro_max_number_of_lines` | Macros may not have more than the specified number of lines. |
 | `MA008` | `check_macro_name_matches_file_name` | Macros names must be the same as the file they are contained in. |
 | `MA009` | `check_macro_names` | Macros must have a name that matches the supplied regex. |
-| `MA010` | `check_macro_property_file_location` | Macro properties files must follow the guidance provided by dbt [here](https://docs.getdbt.com/best-practices/how-we-structure/5-the-rest-of-the-project#how-we-use-the-other-folders). |
+| `MA010` | `check_macro_property_file_location` | Macro properties files must follow the configured layout. |
 | `MA011` | `check_macro_meta_matches_schema` | The `meta` config for macros must match the specified JSON Schema. |
 
 ## Metadata (`ME`)
@@ -206,6 +206,7 @@ dbt-bouncer list --group manifest_checks
 | `SE005` | `check_seed_has_unit_tests` | Seeds must have more than the specified number of unit tests. |
 | `SE006` | `check_seed_names` | Seed must have a name that matches the supplied regex. |
 | `SE007` | `check_seed_meta_matches_schema` | The `meta` config for seeds must match the specified JSON Schema. |
+| `SE008` | `check_seed_property_file_location` | Seed properties files must follow the configured layout. |
 
 ## Semantic models (`SM`)
 
