@@ -1,6 +1,7 @@
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from sqlglot import exp
 
 from dbt_bouncer.sql_utils import neutralize_jinja, parse_sql
 
@@ -65,6 +66,159 @@ def test_neutralize_jinja_statement_is_dropped():
     assert "{%" not in neutralized
     assert "_dbt_bouncer_jinja_" not in neutralized
     assert parse_sql(neutralized) is not None
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        pytest.param(
+            "{% set x %}WHEN a THEN 1{% endset %}SELECT {{ x }} FROM t",
+            id="block_set",
+        ),
+        pytest.param(
+            "{%- set x -%}\nWHEN a THEN 1\n{%- endset -%}\nSELECT {{ x }} FROM t",
+            id="whitespace_control",
+        ),
+        pytest.param(
+            "{% set x | trim %}WHEN a THEN 1{% endset %}SELECT 1 FROM t",
+            id="filter",
+        ),
+        pytest.param("{% set x %} {% endset %}SELECT 1 FROM t", id="empty_body"),
+        pytest.param(
+            "{% set x %}-- nothing{% endset %}SELECT 1 FROM t", id="comment_only_body"
+        ),
+        pytest.param(
+            "{% set ns.x | upper %}WHEN a THEN 1{% endset %}SELECT 1 FROM t",
+            id="namespace_target_and_filter",
+        ),
+        pytest.param(
+            "{% set x %}{% if y %}WHEN b THEN 2{% set z %}WHEN a THEN 1{% endset %}{% endif %}"
+            "{% endset %}SELECT 1 FROM t",
+            id="nested_tags_and_set_block",
+        ),
+        pytest.param(
+            "SELECT id\n{% set x %}status = 'active'{% endset %}\nFROM t WHERE {{ x }}",
+            id="inside_a_query",
+        ),
+    ],
+)
+def test_neutralize_jinja_set_block_is_taken_out_of_the_sql(code):
+    # A block set's body is captured into its variable, not rendered in place: it
+    # leaves the model's SQL whole, and follows it as a statement of its own.
+    neutralized = neutralize_jinja(code)
+    assert "{%" not in neutralized
+    parsed = parse_sql(neutralized)
+    assert parsed is not None
+    assert parsed[0].find(exp.From) is not None
+
+
+def test_neutralize_jinja_set_block_ends_at_its_own_endset():
+    # An `{% endset %}` inside `{% raw %}` is text, not the end of the block.
+    neutralized = neutralize_jinja(
+        "{% set x %}{% raw %}'{% endset %}'{% endraw %}{% endset %}SELECT 1 FROM t"
+    )
+    parsed = parse_sql(neutralized)
+    assert parsed is not None
+    assert len(parsed) == 2
+    assert parsed[0].find(exp.From) is not None
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        pytest.param(
+            "{% set q %}select a from raw.x minus select a from raw.y{% endset %}SELECT 1 FROM t",
+            id="unparseable_query",
+        ),
+        pytest.param(
+            "{% set q %}'unterminated{% endset %}SELECT 1 FROM t", id="untokenizable"
+        ),
+    ],
+)
+def test_neutralize_jinja_unreadable_set_block_is_returned_unchanged(code):
+    # A body no form of which parses would otherwise go unchecked: callers fall
+    # back to their best-effort path, as for malformed Jinja.
+    assert neutralize_jinja(code) == code
+
+
+@pytest.mark.parametrize(
+    ("code", "wrapped"),
+    [
+        pytest.param(
+            "{% set j %}join {{ ref('d') }} on true{% endset %}SELECT a FROM t {{ j }}",
+            "SELECT 1 join",
+            id="join_clause",
+        ),
+        pytest.param(
+            "{% set f %}from {{ ref('o') }} as o{% endset %}SELECT o.a {{ f }}",
+            "SELECT 1 from",
+            id="from_clause_not_read_as_select_star",
+        ),
+        pytest.param(
+            "{% set d %}CASE WHEN a THEN 1 END{% endset %}SELECT {{ d }} FROM t",
+            "SELECT CASE",
+            id="expression",
+        ),
+        pytest.param(
+            "{% set d %}WHEN a THEN 1{% endset %}SELECT 1 FROM t",
+            "SELECT CASE WHEN a THEN 1 END",
+            id="when_arms",
+        ),
+    ],
+)
+def test_neutralize_jinja_set_block_fragment_is_wrapped(code, wrapped):
+    # A fragment is still checked: it is wrapped in a SELECT that parses.
+    neutralized = neutralize_jinja(code)
+    assert wrapped in " ".join(neutralized.split())
+    parsed = parse_sql(neutralized)
+    assert parsed is not None
+    assert len(parsed) == 2
+
+
+def test_neutralize_jinja_set_block_trailing_line_comment_keeps_statements_apart():
+    neutralized = neutralize_jinja(
+        "{% set q %}select a from {{ ref('m') }} -- note{%- endset %}SELECT 1 FROM t"
+    )
+    parsed = parse_sql(neutralized)
+    assert parsed is not None
+    assert len(parsed) == 2
+
+
+def test_neutralize_jinja_set_block_statement_is_kept_apart():
+    # A body that parses alone (a query for run_query) stays visible to the
+    # checks, as a statement of its own.
+    neutralized = neutralize_jinja(
+        "{% set q %}select id from {{ ref('m') }}{% endset %}SELECT 1 FROM t"
+    )
+    parsed = parse_sql(neutralized)
+    assert parsed is not None
+    assert len(parsed) == 2
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        pytest.param("{% set a, b = 1, 2 %}SELECT {{ a }} FROM t", id="tuple_target"),
+        pytest.param(
+            "{% set ns.x = 1 %}SELECT {{ ns.x }} FROM t", id="namespace_target"
+        ),
+        pytest.param(
+            "{% if y %}{% endset %}{% endif %}SELECT 1 FROM t", id="stray_endset"
+        ),
+    ],
+)
+def test_neutralize_jinja_inline_set_keeps_following_sql(code):
+    neutralized = neutralize_jinja(code)
+    assert "{%" not in neutralized
+    assert "SELECT" in neutralized
+    assert parse_sql(neutralized) is not None
+
+
+def test_neutralize_jinja_unclosed_set_block_is_returned_unchanged():
+    # Without `{% endset %}` the block would swallow the rest of the model, so it
+    # is treated as malformed and callers fall back.
+    code = "{% set x %}SELECT 1 FROM t"
+    assert neutralize_jinja(code) == code
 
 
 def test_neutralize_jinja_leading_config_does_not_break_parsing():
