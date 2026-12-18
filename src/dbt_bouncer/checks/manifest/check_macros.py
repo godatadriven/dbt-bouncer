@@ -97,7 +97,12 @@ def _parse_macro_argument_names(macro_sql: str) -> list[str]:
         # returned as an argument.
         return []
     signature_call = signature_call.args[0]
-    return [a.name for a in signature_call.args if isinstance(a, nodes.Name)]
+    # Parsed as a call, the signature puts an argument with a default
+    # (`max_value=10`) among the call's keyword arguments, which follow the
+    # others as they do in the signature.
+    return [a.name for a in signature_call.args if isinstance(a, nodes.Name)] + [
+        keyword.key for keyword in signature_call.kwargs
+    ]
 
 
 @check(code="MA001")
