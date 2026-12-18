@@ -174,6 +174,14 @@ class TestCheckModelDoesNotUseCartesianJoin:
                 {"raw_code": "SELECT 1 FROM a JOIN b ON a.id = b.id"},
                 id="columns_on_both_sides",
             ),
+            # A block set's list of values is not wrapped after a FROM, where it
+            # would read as a comma join.
+            pytest.param(
+                {
+                    "raw_code": "{% set statuses %}'paid', 'shipped'{% endset %}\nSELECT id FROM {{ ref('orders') }} WHERE status IN ({{ statuses }})"
+                },
+                id="set_block_list_of_values",
+            ),
         ],
     )
     def test_passes(self, model_override):
@@ -369,6 +377,36 @@ class TestCheckModelDoesNotUseSelectStar:
             ),
             pytest.param({"raw_code": ""}, check_passes, id="empty_raw_code"),
             pytest.param({"raw_code": None}, check_passes, id="none_raw_code"),
+            # A block set's FROM clause is wrapped without a star of its own
+            # (sqlglot reads a lone `from x` as `select * from x`).
+            pytest.param(
+                {
+                    "raw_code": "{% set base %}\nfrom {{ ref('orders') }} as o\nleft join {{ ref('customers') }} as c on o.customer_id = c.id\n{% endset %}\nselect o.id, c.name {{ base }}"
+                },
+                check_passes,
+                id="set_block_from_clause",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{% set base %}\n-- shared base\nfrom {{ ref('orders') }} as o\n{% endset %}\nselect o.id {{ base }}"
+                },
+                check_passes,
+                id="set_block_from_clause_after_comment",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "select id, name\n{% set active %}status = 'active'{% endset %}\nfrom {{ ref('customers') }}\nwhere {{ active }}"
+                },
+                check_passes,
+                id="set_block_inside_query",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{% set base %}select * from {{ ref('x') }}{% endset %}\nselect a from ({{ base }}) AS b"
+                },
+                check_fails,
+                id="set_block_query_with_select_star",
+            ),
             pytest.param(
                 {"raw_code": "-- SELECT * FROM old_table\nSELECT id FROM my_table"},
                 check_passes,
@@ -513,6 +551,39 @@ class TestCheckModelHardCodedReferences:
                 },
                 check_passes,
                 id="python_model_skipped",
+            ),
+            # A block set's body is a SQL fragment captured into the variable; it
+            # is taken out of the SQL, so the model parses and `IS NOT DISTINCT
+            # FROM prv.status` is not read as a hard-coded `FROM prv.status` (#1248).
+            pytest.param(
+                {
+                    "raw_code": "{% set direction %}\n    CASE WHEN cur.amount > 0 THEN 'up' ELSE 'down' END\n{% endset %}\nSELECT cur.id, {{ direction }} AS direction\nFROM {{ ref('orders') }} AS cur\nLEFT JOIN {{ ref('orders') }} AS prv\n    ON cur.status IS NOT DISTINCT FROM prv.status",
+                },
+                check_passes,
+                id="set_block_with_is_not_distinct_from",
+            ),
+            # A block set's body that parses alone stays checked: a query run
+            # with run_query reads the table it names.
+            pytest.param(
+                {
+                    "raw_code": "{% set q %}select distinct status from analytics.raw_orders{% endset %}\n{% set statuses = run_query(q) %}\nSELECT 1 AS a FROM {{ ref('x') }}",
+                },
+                check_fails,
+                id="set_block_query_with_hard_coded_reference",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{% set extra %}join analytics.dim on true{% endset %}\nselect a from {{ ref('x') }} {{ extra }}",
+                },
+                check_fails,
+                id="set_block_clause_with_hard_coded_reference",
+            ),
+            pytest.param(
+                {
+                    "raw_code": "{% set q %}select a from raw.x minus select a from raw.y{% endset %}\n{% set rows = run_query(q) %}\nselect a from {{ ref('orders') }}",
+                },
+                check_fails,
+                id="set_block_unparseable_query_falls_back",
             ),
             pytest.param(
                 {"raw_code": "{# note\nselect a from ("},
