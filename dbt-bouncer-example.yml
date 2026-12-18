@@ -417,6 +417,8 @@ manifest_checks:
           - email
           - slack
       - owner
+  - name: check_source_has_own_properties_file
+    severity: warn # This test project's sources are named after neither their directories nor their files, and the committed artifacts are frozen
   - name: check_source_has_tags
     tags:
       - example_tag

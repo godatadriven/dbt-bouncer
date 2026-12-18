@@ -3,6 +3,75 @@ import pytest
 from dbt_bouncer.testing import check_fails, check_passes
 
 
+class TestCheckSourceHasOwnPropertiesFile:
+    @pytest.mark.parametrize(
+        "original_file_path",
+        [
+            pytest.param("models/staging/stripe/_stripe__sources.yml", id="own_file"),
+            pytest.param(
+                "transformations/staging/stripe/_stripe__sources.yml",
+                id="custom_model_path",
+            ),
+            pytest.param(
+                "models\\staging\\stripe\\_stripe__sources.yml",
+                id="windows_separators",
+            ),
+        ],
+    )
+    def test_pass(self, original_file_path):
+        check_passes(
+            "check_source_has_own_properties_file",
+            source={
+                "name": "charges",
+                "original_file_path": original_file_path,
+                "source_name": "stripe",
+            },
+        )
+
+    @pytest.mark.parametrize(
+        "original_file_path",
+        [
+            pytest.param(
+                "models/staging/shopify/_shopify__sources.yml",
+                id="another_sources_file",
+            ),
+            pytest.param(
+                "models/staging/st/_stripe__sources.yml", id="part_of_its_name"
+            ),
+            pytest.param(
+                "models/staging/_stripe__sources.yml", id="directly_in_staging"
+            ),
+            pytest.param(
+                "models/marts/stripe/_stripe__sources.yml", id="outside_staging"
+            ),
+            pytest.param(
+                "models/staging/stripe/raw/_stripe__sources.yml",
+                id="directory_too_deep",
+            ),
+            pytest.param(
+                "models/staging/stripe/_payments__sources.yml",
+                id="file_named_after_something_else",
+            ),
+            pytest.param("models/staging/stripe/stripe.yml", id="not_a_sources_file"),
+            pytest.param(
+                "models/staging/stripe/_stripe__sources.yaml", id="yaml_extension"
+            ),
+            pytest.param("models/sources.yml", id="shared_sources_file"),
+            pytest.param("_stripe__sources.yml", id="no_parent_directory"),
+        ],
+    )
+    def test_fail(self, original_file_path):
+        check_fails(
+            "check_source_has_own_properties_file",
+            source={
+                "name": "charges",
+                "original_file_path": original_file_path,
+                "source_name": "stripe",
+            },
+            match=r"`stripe\.charges` is declared in `.+`, not in `<model path>/staging/stripe/_stripe__sources\.yml`",
+        )
+
+
 class TestCheckSourcePropertyFileLocation:
     def test_correct_location(self):
         check_passes(

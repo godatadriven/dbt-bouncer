@@ -1,6 +1,6 @@
 """Checks related to source directory and file locations."""
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from dbt_bouncer.check_framework.decorator import check, fail
 from dbt_bouncer.types import RegexPattern
@@ -42,6 +42,53 @@ def check_source_file_name(source, *, file_name_pattern: RegexPattern):
     if compiled.match(file_name) is None:
         fail(
             f"`{display}` is in a file (`{file_name}`) that does not match the supplied regex `{file_name_pattern.strip()}`."
+        )
+
+
+@check(code="SO019")
+def check_source_has_own_properties_file(source):
+    """Each source must be declared in a properties file of its own, named after it.
+
+    The properties file must be `<model path>/staging/<source_name>/_<source_name>__sources.yml`:
+    in a directory named after the source, directly below `staging/`, and named after the source
+    itself (its `source_name`, not its tables), with the extension `.yml`. The model path is the
+    first directory of the file's path, whatever its name (`models`, `transformations`), as for
+    `check_source_property_file_location`; a model path of several directories is not supported.
+
+    So no two sources share a file, and under one model path no source is split across two files
+    (dbt accepts the same source name in several). `check_source_property_file_location` names the
+    file after its directory rather than the source, and only requires the directory's name to be
+    contained in the file's name, so `models/staging/st/_stripe__sources.yml` and
+    `models/staging/_stripe__sources.yml` pass it.
+
+    !!! info "Rationale"
+
+        [dbt's project structure guide](https://docs.getdbt.com/best-practices/how-we-structure/2-staging) keeps each source in its own directory under `staging/`, with a `_<source>__sources.yml` file. Holding every source to exactly that file means a source's tables, tests and freshness are always in one known place: a new source added to an existing source's file, a source whose tables have drifted into a second file, or a file named after something other than its source is caught in CI.
+
+    Receives:
+        source (SourceNode): The SourceNode object to check.
+
+    Other Parameters:
+        description (str | None): Description of what the check does and why it is implemented.
+        exclude (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Source paths that match any pattern will not be checked.
+        include (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Only source paths that match any pattern will be checked.
+        severity (Literal["error", "warn"] | None): Severity level of the check. Default: `error`.
+
+    Example(s):
+        ```yaml
+        manifest_checks:
+            - name: check_source_has_own_properties_file
+        ```
+
+    """
+    declared_in = PurePosixPath(clean_path_str(source.original_file_path))
+    source_name = source.source_name
+    expected = PurePosixPath("staging", source_name, f"_{source_name}__sources.yml")
+
+    # The first part is taken to be the model path and is not compared.
+    if declared_in.parts[1:] != expected.parts:
+        fail(
+            f"`{source_name}.{source.name}` is declared in `{declared_in.as_posix()}`, not in `<model path>/{expected.as_posix()}`, a properties file of its own."
         )
 
 

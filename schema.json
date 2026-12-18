@@ -16401,6 +16401,126 @@
       "title": "CheckSourceHasMetaKeys",
       "type": "object"
     },
+    "CheckSourceHasOwnPropertiesFile": {
+      "additionalProperties": false,
+      "description": "Each source must be declared in a properties file of its own, named after it.\n\nThe properties file must be `<model path>/staging/<source_name>/_<source_name>__sources.yml`:\nin a directory named after the source, directly below `staging/`, and named after the source\nitself (its `source_name`, not its tables), with the extension `.yml`. The model path is the\nfirst directory of the file's path, whatever its name (`models`, `transformations`), as for\n`check_source_property_file_location`; a model path of several directories is not supported.\n\nSo no two sources share a file, and under one model path no source is split across two files\n(dbt accepts the same source name in several). `check_source_property_file_location` names the\nfile after its directory rather than the source, and only requires the directory's name to be\ncontained in the file's name, so `models/staging/st/_stripe__sources.yml` and\n`models/staging/_stripe__sources.yml` pass it.\n\n!!! info \"Rationale\"\n\n    [dbt's project structure guide](https://docs.getdbt.com/best-practices/how-we-structure/2-staging) keeps each source in its own directory under `staging/`, with a `_<source>__sources.yml` file. Holding every source to exactly that file means a source's tables, tests and freshness are always in one known place: a new source added to an existing source's file, a source whose tables have drifted into a second file, or a file named after something other than its source is caught in CI.\n\nReceives:\n    source (SourceNode): The SourceNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Source paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Only source paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_source_has_own_properties_file\n    ```",
+      "properties": {
+        "code": {
+          "const": "SO019",
+          "default": "SO019",
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what the check does and why it is implemented.",
+          "title": "Description"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to exclude. A list matches if any pattern matches.",
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to include. A list matches if any pattern matches.",
+          "title": "Include"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelLanguage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models written in the specified language."
+        },
+        "materialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Materialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models with the specified materialization."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dbt-style node selector limiting which resources the check runs against (e.g. 'tag:finance', '+orders', 'stg_*,tag:critical').",
+          "title": "Selector"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckSeverity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "error",
+          "description": "Severity of the check, one of 'error' or 'warn'."
+        },
+        "name": {
+          "const": "check_source_has_own_properties_file",
+          "default": "check_source_has_own_properties_file",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "title": "CheckSourceHasOwnPropertiesFile",
+      "type": "object"
+    },
     "CheckSourceHasTags": {
       "additionalProperties": false,
       "description": "Sources must have the specified tags.\n\n!!! info \"Rationale\"\n\n    Tags are the primary mechanism for grouping dbt nodes into logical categories \u2014 domain areas, sensitivity levels, scheduling tiers, or compliance scopes. When sources are missing required tags, they fall outside automated workflows that rely on tag-based selection (e.g. `dbt build --select tag:pii` or scheduled refreshes filtered by domain). This check ensures that every source is tagged correctly at registration time, preventing ungrouped sources from slipping through governance and operational processes.\n\nParameters:\n    criteria (Literal[\"all\", \"any\", \"one\"]): Whether the source must have any, all, or exactly one of the specified tags. Default: `all`.\n    tags (list[str]): List of tags to check for.\n\nReceives:\n    source (SourceNode): The SourceNode object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Source paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the source path (i.e the .yml file where the source is configured). Only source paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_source_has_tags\n          tags:\n            - tag_1\n            - tag_2\n    ```",
@@ -19201,6 +19321,7 @@
             "check_source_freshness_populated": "#/$defs/CheckSourceFreshnessPopulated",
             "check_source_has_labels_keys": "#/$defs/CheckSourceHasLabelsKeys",
             "check_source_has_meta_keys": "#/$defs/CheckSourceHasMetaKeys",
+            "check_source_has_own_properties_file": "#/$defs/CheckSourceHasOwnPropertiesFile",
             "check_source_has_tags": "#/$defs/CheckSourceHasTags",
             "check_source_has_tests": "#/$defs/CheckSourceHasTests",
             "check_source_loader_populated": "#/$defs/CheckSourceLoaderPopulated",
@@ -19538,6 +19659,9 @@
           },
           {
             "$ref": "#/$defs/CheckSourceHasMetaKeys"
+          },
+          {
+            "$ref": "#/$defs/CheckSourceHasOwnPropertiesFile"
           },
           {
             "$ref": "#/$defs/CheckSourceHasTags"
