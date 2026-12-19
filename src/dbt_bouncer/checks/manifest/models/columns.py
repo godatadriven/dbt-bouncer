@@ -40,17 +40,33 @@ def _kwargs_value(kwargs, key):
     return getattr(kwargs, key, "")
 
 
-def _relationship_test_metadata(model_unique_id, ctx):
-    """Return the `relationships` test metadata attached to a model.
+def _is_named_test(test_metadata, accepted_tests):
+    """Return whether a test's metadata matches one of ``accepted_tests``.
+
+    A name with a dot (``dbt_utils.relationships_where``) matches a test whose
+    metadata records that namespace and name; a name without one
+    (``relationships``) matches a test of that name with any namespace, or none.
 
     Returns:
-        list: The relationships test-metadata objects.
+        bool: Whether the test matches.
+
+    """
+    name = getattr(test_metadata, "name", "")
+    namespace = getattr(test_metadata, "namespace", None)
+    return name in accepted_tests or f"{namespace}.{name}" in accepted_tests
+
+
+def _relationship_test_metadata(model_unique_id, ctx, accepted_tests):
+    """Return the metadata of the relationship tests attached to a model.
+
+    Returns:
+        list: The test-metadata objects of the tests named in ``accepted_tests``.
 
     """
     relationship_tests = []
     for test in ctx.tests_by_attached_node.get(model_unique_id, []):
         test_metadata = getattr(test, "test_metadata", None)
-        if test_metadata and getattr(test_metadata, "name", "") == "relationships":
+        if test_metadata and _is_named_test(test_metadata, accepted_tests):
             relationship_tests.append(test_metadata)
     return relationship_tests
 
@@ -497,6 +513,9 @@ def check_model_columns_have_relationship_tests(
     column_name_pattern: RegexPattern,
     target_column_pattern: RegexPattern | None = None,
     target_model_pattern: RegexPattern | None = None,
+    accepted_relationship_tests: Annotated[list[str], Field(min_length=1)] = [  # ruff: ignore[mutable-argument-default]
+        "relationships"
+    ],
 ):
     """Columns matching a regex pattern must have a `relationships` test, optionally validating the target column and model.
 
@@ -508,6 +527,7 @@ def check_model_columns_have_relationship_tests(
         column_name_pattern (str): Regex pattern to match column names that require a relationships test.
         target_column_pattern (str | None): Regex pattern the target column (`field`) of the relationships test must match. If not provided, any target column is accepted.
         target_model_pattern (str | None): Regex pattern the target model of the relationships test must match. If not provided, any target model is accepted.
+        accepted_relationship_tests (list[str]): Tests that count as a relationships test, matched on the name and namespace in their `test_metadata`. A name without a namespace (`relationships_where`) matches a test of that name whatever its namespace, including none. A name with one (`dbt_utils.relationships_where`) matches only a test whose namespace is recorded, which dbt does only when the properties file writes it (`- dbt_utils.relationships_where:`); dbt 1.x records a bare `- relationships_where:` with no namespace, even though it runs dbt_utils's test. (Unlike `accepted_uniqueness_tests` on `check_model_has_unique_test`, where a name without a namespace matches only a test with none: here it matches any, so that the default keeps counting a `relationships` test however it is written.) Each counted test is read like `relationships`: its `column_name`, `to` and `field` arguments. Default: `["relationships"]`.
 
     Receives:
         model (ModelNode): The ModelNode object to check.
@@ -533,12 +553,23 @@ def check_model_columns_have_relationship_tests(
               target_column_pattern: "_pk$"
               target_model_pattern: "^dim_|^fact_"
         ```
+        ```yaml
+        manifest_checks:
+        # Also count dbt_utils's `relationships_where` test, however the properties file writes it
+            - name: check_model_columns_have_relationship_tests
+              column_name_pattern: "_fk$"
+              accepted_relationship_tests:
+                - relationships
+                - relationships_where
+        ```
 
     """
     columns = model.columns or {}
     failing_columns: dict[str, str] = {}
 
-    relationship_tests = _relationship_test_metadata(model.unique_id, ctx)
+    relationship_tests = _relationship_test_metadata(
+        model.unique_id, ctx, accepted_relationship_tests
+    )
 
     for col_name in columns:
         if not re.search(column_name_pattern, col_name):
@@ -554,8 +585,13 @@ def check_model_columns_have_relationship_tests(
             failing_columns[col_name] = reason
 
     if failing_columns:
+        required_tests = (
+            "`relationships` tests"
+            if accepted_relationship_tests == ["relationships"]
+            else f"relationships tests (any of {accepted_relationship_tests})"
+        )
         fail(
-            f"`{get_clean_model_name(model.unique_id)}` has columns missing required `relationships` tests: {failing_columns}"
+            f"`{get_clean_model_name(model.unique_id)}` has columns missing required {required_tests}: {failing_columns}"
         )
 
 
