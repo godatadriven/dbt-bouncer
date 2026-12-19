@@ -786,6 +786,7 @@ class TestCheckModelHasUniqueTestBothOptions:
     def test_weakened_not_null_does_not_count(self, weakened_config):
         check_fails(
             "check_model_has_unique_test",
+            match=r"no `not_null` test on any of them that checks every row and fails the build\.$",
             count_only_whole_model_tests=True,
             require_not_null_on_single_column_key=True,
             model={},

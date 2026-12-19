@@ -384,8 +384,14 @@ def check_model_has_unique_test(
         for not_null_column in not_null_columns
         if not_null_column
     ):
+        # A `not_null` test can exist but be set aside, so say what it must do to count.
+        requirement = (
+            " that checks every row and fails the build"
+            if count_only_whole_model_tests
+            else ""
+        )
         fail(
-            f"`{get_clean_model_name(model.unique_id)}` tests {key_columns} only with `unique`, which ignores NULLs, and has no `not_null` test on any of them."
+            f"`{get_clean_model_name(model.unique_id)}` tests {key_columns} only with `unique`, which ignores NULLs, and has no `not_null` test on any of them{requirement}."
         )
 
 
