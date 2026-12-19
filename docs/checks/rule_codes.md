@@ -38,7 +38,7 @@ dbt-bouncer list --group manifest_checks
 | `EX` | Exposures | `manifest_checks` | 7 |
 | `IS` | Information schema | `info_schema_checks` | 9 |
 | `LI` | Lineage | `manifest_checks` | 4 |
-| `MA` | Macros | `manifest_checks` | 11 |
+| `MA` | Macros | `manifest_checks` | 12 |
 | `ME` | Metadata | `manifest_checks` | 1 |
 | `MO` | Models | `manifest_checks` | 61 |
 | `RR` | Run results | `run_results_checks` | 2 |
@@ -115,6 +115,7 @@ dbt-bouncer list --group manifest_checks
 | `MA009` | `check_macro_names` | Macros must have a name that matches the supplied regex. |
 | `MA010` | `check_macro_property_file_location` | Macro properties files must follow the guidance provided by dbt [here](https://docs.getdbt.com/best-practices/how-we-structure/5-the-rest-of-the-project#how-we-use-the-other-folders). |
 | `MA011` | `check_macro_meta_matches_schema` | The `meta` config for macros must match the specified JSON Schema. |
+| `MA012` | `check_macro_arguments_type_populated` | Macro arguments must have a populated type. |
 
 ## Metadata (`ME`)
 

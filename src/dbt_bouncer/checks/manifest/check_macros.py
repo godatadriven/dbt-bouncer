@@ -26,7 +26,7 @@ def _get_jinja_environment() -> "Environment":
     """Build the Jinja environment used to parse macro source.
 
     Deferred and cached: jinja2 adds ~25ms to import time but is only needed
-    by `check_macro_arguments_description_populated`.
+    by the checks that parse a macro's signature.
 
     Returns:
         Environment: A Jinja environment that tolerates dbt's custom tags.
@@ -55,8 +55,9 @@ def _parse_macro_argument_names(macro_sql: str) -> list[str]:
     """Return the argument names declared in a macro's Jinja signature.
 
     Handles "true" macros, materializations (which have no arguments), and
-    generic tests. Shared by `check_macro_arguments_description_populated` and
-    `check_macro_max_number_of_arguments` so both agree on what counts as an
+    generic tests. Shared by `check_macro_arguments_description_populated`,
+    `check_macro_arguments_type_populated` and
+    `check_macro_max_number_of_arguments` so all agree on what counts as an
     argument.
 
     Args:
@@ -165,6 +166,58 @@ def check_macro_arguments_description_populated(
     if non_complying_args != []:
         fail(
             f"Macro `{macro.name}` does not have a populated description for the following argument(s): {non_complying_args}."
+        )
+
+
+@check(code="MA012")
+def check_macro_arguments_type_populated(macro):
+    """Macro arguments must have a populated type.
+
+    Each argument in the macro's signature, those with a default included, must be listed in the properties file with a non-empty `type`. As for `check_macro_arguments_description_populated`, a macro that lists no arguments in the manifest is not checked, and an argument listed but absent from the signature is ignored. Whether the type is one dbt accepts is left to dbt, which warns about an invalid type when `validate_macro_args` is enabled.
+
+    !!! info "Rationale"
+
+        An argument's type tells a caller what to pass: a relation, a column name, a list of strings. dbt shows it in the documentation site and, with the `validate_macro_args` flag (on by default in dbt 1.12), checks the documented arguments against the macro's signature and warns about a type it does not recognise. An argument documented without a type escapes that check and leaves the caller guessing, and a description, which `check_macro_arguments_description_populated` requires, is no substitute: it is free text that dbt cannot validate.
+
+    Receives:
+        macro (Macros): The Macros object to check.
+
+    Other Parameters:
+        description (str | None): Description of what the check does and why it is implemented.
+        exclude (str | list[str] | None): Regex pattern(s) to match the macro path. Macro paths that match any pattern will not be checked.
+        include (str | list[str] | None): Regex pattern(s) to match the macro path. Only macro paths that match any pattern will be checked.
+        severity (Literal["error", "warn"] | None): Severity level of the check. Default: `error`.
+
+    Example(s):
+        ```yaml
+        manifest_checks:
+            - name: check_macro_arguments_type_populated
+        ```
+        ```yaml
+        # Only "common" macros need to have the types of their arguments populated
+        manifest_checks:
+            - name: check_macro_arguments_type_populated
+              include: ^macros/common
+        ```
+
+    """
+    if not macro.arguments:
+        return
+
+    # As in `check_macro_arguments_description_populated`, the first entry for
+    # an argument documented twice is the one judged.
+    documented_types: dict[str, str] = {}
+    for argument in macro.arguments:
+        documented_types.setdefault(argument.name, str(argument.type or ""))
+    non_complying_args = [
+        arg
+        for arg in _parse_macro_argument_names(macro.macro_sql)
+        if not documented_types.get(arg, "").strip()
+    ]
+
+    if non_complying_args:
+        fail(
+            f"Macro `{macro.name}` does not have a populated type for the following argument(s): {non_complying_args}."
         )
 
 

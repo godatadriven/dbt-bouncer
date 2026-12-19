@@ -215,6 +215,244 @@ class TestCheckMacroArgumentsDescriptionPopulated:
         )
 
 
+class TestCheckMacroArgumentsTypePopulated:
+    _CENTS_TO_DOLLARS_SQL = "{% macro cents_to_dollars(column_name, scale=2) %} ({{ column_name }} / 100)::numeric(16, {{ scale }}) {% endmacro %}"
+
+    @pytest.mark.parametrize(
+        ("macro_overrides", "check_fn"),
+        [
+            pytest.param(
+                {
+                    "arguments": [
+                        {
+                            "name": "column_name",
+                            "type": "string",
+                            "description": "The column holding an amount in cents.",
+                        },
+                        {
+                            "name": "scale",
+                            "type": "integer",
+                            "description": "The number of decimal places.",
+                        },
+                    ],
+                    "macro_sql": _CENTS_TO_DOLLARS_SQL,
+                },
+                check_passes,
+                id="valid_types",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "column_name", "type": "string"},
+                        {"name": "scale", "type": "integer"},
+                    ],
+                    "macro_sql": _CENTS_TO_DOLLARS_SQL,
+                },
+                check_passes,
+                id="types_without_descriptions",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "column_name", "type": "string"},
+                        {"name": "scale", "type": "integer"},
+                        {"name": "not_in_signature"},
+                    ],
+                    "macro_sql": _CENTS_TO_DOLLARS_SQL,
+                },
+                check_passes,
+                id="documented_argument_not_in_signature_is_ignored",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "column_name", "type": "string"},
+                        {"name": "scale"},
+                    ],
+                    "macro_sql": _CENTS_TO_DOLLARS_SQL,
+                },
+                check_fails,
+                id="missing_type",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "column_name", "type": "string"},
+                        {"name": "scale", "type": ""},
+                    ],
+                    "macro_sql": _CENTS_TO_DOLLARS_SQL,
+                },
+                check_fails,
+                id="empty_type",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "column_name", "type": "string"},
+                        {"name": "scale", "type": "   "},
+                    ],
+                    "macro_sql": _CENTS_TO_DOLLARS_SQL,
+                },
+                check_fails,
+                id="whitespace_type",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "column_name", "type": "string"},
+                    ],
+                    "macro_sql": _CENTS_TO_DOLLARS_SQL,
+                },
+                check_fails,
+                id="missing_argument_in_config",
+            ),
+            pytest.param(
+                {
+                    # A documented argument without a type, which would fail if the check read one
+                    # from a materialization's signature: it reads none.
+                    "arguments": [{"name": "udf"}],
+                    "macro_sql": "{% materialization udf, adapter=\"bigquery\" %}\n{{ return({'relations': []}) }}\n{% endmaterialization %}",
+                    "name": "materialization_udf",
+                    "original_file_path": "macros/materialization_udf.sql",
+                    "unique_id": "macro.package_name.materialization_udf",
+                },
+                check_passes,
+                id="valid_materialization_no_args",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "model", "type": "relation"},
+                        {"name": "column_name", "type": "string"},
+                    ],
+                    "macro_sql": "{% test not_negative(model, column_name) %}\n{% set failing %}\nselect * from {{ model }} where {{ column_name }} < 0\n{% endset %}\n{{ failing }}\n{% endtest %}",
+                    "name": "test_not_negative",
+                    "original_file_path": "macros/not_negative.sql",
+                    "unique_id": "macro.package_name.test_not_negative",
+                },
+                check_passes,
+                id="test_macro_with_set_block_typed",
+            ),
+            pytest.param(
+                {
+                    "arguments": [{"name": "unused", "type": "string"}],
+                    "macro_sql": "{% macro current_timestamp_utc() %} current_timestamp at time zone 'utc' {% endmacro %}",
+                },
+                check_passes,
+                id="macro_without_arguments",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "model", "type": "relation"},
+                        {"name": "column_name", "type": "string"},
+                        {"name": "max_value", "type": "integer"},
+                    ],
+                    "macro_sql": "{% test at_most(model, column_name, max_value=10) %}\nselect * from {{ model }} where {{ column_name }} > {{ max_value }}\n{% endtest %}",
+                    "name": "test_at_most",
+                    "original_file_path": "macros/at_most.sql",
+                    "unique_id": "macro.package_name.test_at_most",
+                },
+                check_passes,
+                id="test_macro_argument_with_default",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "model", "type": "relation"},
+                        {"name": "column_name", "type": "string"},
+                        {"name": "max_value"},
+                    ],
+                    "macro_sql": "{% test at_most(model, column_name, max_value=10) %}\nselect * from {{ model }} where {{ column_name }} > {{ max_value }}\n{% endtest %}",
+                    "name": "test_at_most",
+                    "original_file_path": "macros/at_most.sql",
+                    "unique_id": "macro.package_name.test_at_most",
+                },
+                check_fails,
+                id="test_macro_argument_with_default_missing_type",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "model", "type": "relation"},
+                        {"name": "column_name"},
+                        {"name": "list_values", "type": "list[string]"},
+                    ],
+                    "macro_sql": '{% test expect_valid_length(model, column_name, list_values) %}\n{%- set expression = column_name ~ " in (" ~ list_values | join(\',\') ~ ")" -%}\n{{ dbt_expectations.expression_is_true(model, expression=expression) }}\n{% endtest %}',
+                    "name": "test_expect_valid_length",
+                    "original_file_path": "macros/expect_valid_length.sql",
+                    "unique_id": "macro.package_name.test_expect_valid_length",
+                },
+                check_fails,
+                id="test_macro_with_set_statement_missing_type",
+            ),
+            pytest.param(
+                # Whether a type is one dbt accepts is left to dbt.
+                {
+                    "arguments": [
+                        {"name": "column_name", "type": "foo"},
+                        {"name": "scale", "type": "integer"},
+                    ],
+                    "macro_sql": _CENTS_TO_DOLLARS_SQL,
+                },
+                check_passes,
+                id="type_dbt_does_not_accept_is_populated",
+            ),
+            pytest.param(
+                # The first entry for an argument documented twice is judged.
+                {
+                    "arguments": [
+                        {"name": "column_name", "type": ""},
+                        {"name": "column_name", "type": "string"},
+                        {"name": "scale", "type": "integer"},
+                    ],
+                    "macro_sql": _CENTS_TO_DOLLARS_SQL,
+                },
+                check_fails,
+                id="duplicate_argument_first_entry_untyped",
+            ),
+            pytest.param(
+                {
+                    "arguments": [
+                        {"name": "column_name", "type": "string"},
+                        {"name": "column_name", "type": ""},
+                        {"name": "scale", "type": "integer"},
+                    ],
+                    "macro_sql": _CENTS_TO_DOLLARS_SQL,
+                },
+                check_passes,
+                id="duplicate_argument_first_entry_typed",
+            ),
+            pytest.param(
+                # No arguments are listed, so the check is a no-op even though
+                # the macro SQL declares arguments.
+                {
+                    "arguments": [],
+                    "macro_sql": _CENTS_TO_DOLLARS_SQL,
+                },
+                check_passes,
+                id="no_documented_arguments_is_noop",
+            ),
+        ],
+    )
+    def test_check_macro_arguments_type_populated(self, macro_overrides, check_fn):
+        check_fn("check_macro_arguments_type_populated", macro=macro_overrides)
+
+    def test_failure_names_every_argument_without_a_type(self):
+        check_fails(
+            "check_macro_arguments_type_populated",
+            macro={
+                "arguments": [
+                    {"name": "model", "type": "relation"},
+                    {"name": "column_name", "type": ""},
+                ],
+                "macro_sql": "{% macro sum_cents(model, column_name, scale=2) %} select 1 {% endmacro %}",
+                "name": "sum_cents",
+            },
+            match=r"Macro `sum_cents` does not have a populated type for the following argument\(s\): \['column_name', 'scale'\]\.",
+        )
+
+
 class TestMacroLoopControls:
     """`{% break %}` and `{% continue %}` are valid dbt Jinja.
 
@@ -266,6 +504,17 @@ class TestTestSignatureWithoutParentheses:
             macro={
                 # One documented argument, so the check compares the parsed names.
                 "arguments": [{"name": "model", "description": "The model to test."}],
+                "macro_sql": "{% test not_null_custom %}select 1{% endtest %}",
+            },
+        )
+
+    def test_arguments_type_populated_finds_no_arguments(self):
+        check_passes(
+            "check_macro_arguments_type_populated",
+            macro={
+                # One documented argument without a type, so the check compares
+                # the parsed names and would fail if the test name were one.
+                "arguments": [{"name": "not_null_custom"}],
                 "macro_sql": "{% test not_null_custom %}select 1{% endtest %}",
             },
         )

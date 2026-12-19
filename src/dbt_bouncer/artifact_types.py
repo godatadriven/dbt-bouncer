@@ -66,6 +66,7 @@ class MacroArgument(Protocol):
 
     description: str
     name: str
+    type: str | None
 
 
 class ManifestMetadata(Protocol):
