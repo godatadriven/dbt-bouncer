@@ -1259,6 +1259,239 @@ class TestCheckMacroPropertyFileLocation:
             macro=macro_overrides,
         )
 
+    @pytest.mark.parametrize(
+        ("macro_overrides", "match"),
+        [
+            pytest.param(
+                {"patch_path": "package_name://macros/macros.yml"},
+                r"\(`macros\.yml`\) should be `_macros\.yml`\.",
+                id="root",
+            ),
+            pytest.param(
+                {
+                    "original_file_path": "macros/dir1/macro_1.sql",
+                    "patch_path": "package_name://macros/dir1/dir1__macros.yml",
+                },
+                r"does not start with an underscore",
+                id="missing_leading_underscore",
+            ),
+            pytest.param(
+                {
+                    "original_file_path": "macros/dir1/macro_1.sql",
+                    "patch_path": "package_name://macros/dir1/_other__macros.yml",
+                },
+                r"does not contain the expected substring \(`_dir1`\)",
+                id="missing_expected_substring",
+            ),
+            pytest.param(
+                {
+                    "original_file_path": "macros/dir1/macro_1.sql",
+                    "patch_path": "package_name://macros/dir1/_dir1_macros.yml",
+                },
+                r"does not end with `__macros\.yml`",
+                id="wrong_suffix",
+            ),
+            pytest.param(
+                {
+                    "original_file_path": "macros/dir1/dir2/macro_1.sql",
+                    "patch_path": "package_name://macros/dir1/dir2/_dir1__macros.yml",
+                },
+                r"does not contain the expected substring \(`_dir1_dir2`\)",
+                id="two_level_missing_substring",
+            ),
+            pytest.param(
+                {
+                    "original_file_path": "macros\\dir1\\macro_1.sql",
+                    "patch_path": "package_name://macros\\dir1\\_other__macros.yml",
+                },
+                r"does not contain the expected substring \(`_dir1`\)",
+                id="windows_separators",
+            ),
+        ],
+    )
+    def test_per_directory_failure_messages(self, macro_overrides, match):
+        check_fails(
+            "check_macro_property_file_location",
+            macro=macro_overrides,
+            match=match,
+        )
+
+
+_PER_MACRO_LAYOUT_MACRO = {
+    "name": "cents_to_dollars",
+    "original_file_path": "macros/utils/cents_to_dollars.sql",
+    "path": "macros/utils/cents_to_dollars.sql",
+    "unique_id": "macro.package_name.cents_to_dollars",
+}
+
+_PER_MACRO_LAYOUT_GENERIC_TEST = {
+    "name": "test_not_empty",
+    "original_file_path": "tests/generic/not_empty.sql",
+    "path": "tests/generic/not_empty.sql",
+    "unique_id": "macro.package_name.test_not_empty",
+}
+
+
+class TestCheckMacroPropertyFileLocationPerMacroLayout:
+    @pytest.mark.parametrize(
+        ("macro_overrides", "check_fn"),
+        [
+            pytest.param(
+                {
+                    **_PER_MACRO_LAYOUT_MACRO,
+                    "patch_path": "package_name://macros/utils/cents_to_dollars.yml",
+                },
+                check_passes,
+                id="own_file_beside_macro",
+            ),
+            pytest.param(
+                {
+                    **_PER_MACRO_LAYOUT_MACRO,
+                    "patch_path": "macros/utils/cents_to_dollars.yml",
+                },
+                check_passes,
+                id="own_file_without_package_prefix",
+            ),
+            pytest.param(
+                {
+                    **_PER_MACRO_LAYOUT_MACRO,
+                    "patch_path": "package_name://macros\\utils\\cents_to_dollars.yml",
+                    "original_file_path": "macros\\utils\\cents_to_dollars.sql",
+                },
+                check_passes,
+                id="own_file_windows_separators",
+            ),
+            pytest.param(
+                # The file, not the macro, names the properties file: a file holding
+                # several macros documents them all in the file named after it.
+                {
+                    "name": "dollars_to_cents",
+                    "original_file_path": "macros/utils/cents_to_dollars.sql",
+                    "path": "macros/utils/cents_to_dollars.sql",
+                    "patch_path": "package_name://macros/utils/cents_to_dollars.yml",
+                    "unique_id": "macro.package_name.dollars_to_cents",
+                },
+                check_passes,
+                id="second_macro_of_the_file",
+            ),
+            pytest.param(
+                {
+                    **_PER_MACRO_LAYOUT_GENERIC_TEST,
+                    "patch_path": "package_name://tests/generic/not_empty.yml",
+                },
+                check_passes,
+                id="generic_test_named_after_its_file",
+            ),
+            pytest.param(
+                # dbt stores the generic test as `test_not_empty`, but its file is
+                # `not_empty.sql`, so `test_not_empty.yml` is not its own file.
+                {
+                    **_PER_MACRO_LAYOUT_GENERIC_TEST,
+                    "patch_path": "package_name://tests/generic/test_not_empty.yml",
+                },
+                check_fails,
+                id="generic_test_named_after_its_macro",
+            ),
+            pytest.param(
+                {
+                    **_PER_MACRO_LAYOUT_GENERIC_TEST,
+                    "patch_path": "package_name://tests/generic/_generic__macros.yml",
+                },
+                check_fails,
+                id="generic_test_in_shared_file",
+            ),
+            pytest.param(
+                {
+                    **_PER_MACRO_LAYOUT_MACRO,
+                    "patch_path": "package_name://macros/utils/_utils__macros.yml",
+                },
+                check_fails,
+                id="per_directory_file",
+            ),
+            pytest.param(
+                {
+                    **_PER_MACRO_LAYOUT_MACRO,
+                    "patch_path": "package_name://macros/utils/date_spine.yml",
+                },
+                check_fails,
+                id="another_macros_file",
+            ),
+            pytest.param(
+                # Named after the macro's file, but not beside it.
+                {
+                    **_PER_MACRO_LAYOUT_MACRO,
+                    "patch_path": "package_name://macros/cents_to_dollars.yml",
+                },
+                check_fails,
+                id="own_name_in_another_directory",
+            ),
+            pytest.param(
+                {
+                    **_PER_MACRO_LAYOUT_MACRO,
+                    "patch_path": "package_name://macros/utils/cents_to_dollars.yaml",
+                },
+                check_fails,
+                id="yaml_extension",
+            ),
+        ],
+    )
+    def test_check_macro_property_file_location_per_macro(
+        self, macro_overrides, check_fn
+    ):
+        check_fn(
+            "check_macro_property_file_location",
+            layout="per_macro",
+            macro=macro_overrides,
+        )
+
+    def test_per_macro_failure_message(self):
+        check_fails(
+            "check_macro_property_file_location",
+            layout="per_macro",
+            macro={
+                **_PER_MACRO_LAYOUT_MACRO,
+                "patch_path": "package_name://macros/utils/date_spine.yml",
+            },
+            match=(
+                r"`cents_to_dollars` is documented in `macros/utils/date_spine\.yml`, "
+                r"not in `macros/utils/cents_to_dollars\.yml`"
+            ),
+        )
+
+    @pytest.mark.parametrize(
+        "layout",
+        [
+            pytest.param("per_directory", id="per_directory"),
+            pytest.param("per_macro", id="per_macro"),
+        ],
+    )
+    def test_undocumented_macro_fails_for_every_layout(self, layout):
+        check_fails(
+            "check_macro_property_file_location",
+            layout=layout,
+            macro={**_PER_MACRO_LAYOUT_MACRO, "patch_path": None},
+            match=r"is not defined in a `\.yml` properties file",
+        )
+
+    def test_per_directory_is_the_default(self):
+        # A per-macro file must fail when `layout` is omitted, proving the
+        # default preserves the pre-existing behaviour.
+        check_fails(
+            "check_macro_property_file_location",
+            macro={
+                **_PER_MACRO_LAYOUT_MACRO,
+                "patch_path": "package_name://macros/utils/cents_to_dollars.yml",
+            },
+        )
+
+    def test_invalid_layout_rejected(self):
+        with pytest.raises(ValueError, match="per_macro"):
+            check_passes(
+                "check_macro_property_file_location",
+                layout="per_model",
+                macro={},
+            )
+
 
 class TestCheckMacroIsUsed:
     @pytest.mark.parametrize(

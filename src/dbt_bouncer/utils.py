@@ -17,7 +17,7 @@ import typing
 from collections.abc import Mapping
 from functools import lru_cache
 from importlib.metadata import entry_points
-from pathlib import Path, PurePath
+from pathlib import Path, PurePath, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from dbt_bouncer.enums import CheckCategory, Criteria
@@ -293,6 +293,85 @@ def find_missing_meta_keys(
         elif requirement not in meta:
             missing.append(str(requirement))
     return missing
+
+
+def find_per_directory_properties_file_failure(
+    *,
+    resource_label: str,
+    original_file_path: str,
+    properties_yml_name: str,
+    resource_type_plural: str,
+) -> str | None:
+    """Find how a properties file breaks the one-file-per-directory naming convention.
+
+    A resource directly in its root directory (e.g. `macros/` or `seeds/`) must be
+    documented in `_<resource_type_plural>.yml`. One in a sub-directory must be
+    documented in a file that starts with an underscore, contains `_<sub>_<dirs>`
+    and ends with `__<resource_type_plural>.yml` (e.g. `_utils__macros.yml` for
+    `macros/utils/`). The first part of `original_file_path` is taken to be the root
+    directory, whatever its name.
+
+    Args:
+        resource_label: How the resource is named in the failure message.
+        original_file_path: The resource's own file, relative to the project.
+        properties_yml_name: The file name (no directory) of its properties file.
+        resource_type_plural: The resource type as used in the file name (e.g. `macros`).
+
+    Returns:
+        str | None: A failure message, or `None` if the file follows the convention.
+
+    """
+    original_path = PurePosixPath(clean_path_str(original_file_path))
+    subdir_parts = original_path.parent.parts[1:]
+    if not subdir_parts:
+        expected_name = f"_{resource_type_plural}.yml"
+        if properties_yml_name != expected_name:
+            return f"The properties file for `{resource_label}` (`{properties_yml_name}`) should be `{expected_name}`."
+        return None
+
+    expected_substr = "_" + "_".join(subdir_parts)
+    expected_suffix = f"__{resource_type_plural}.yml"
+    if not properties_yml_name.startswith("_"):
+        return f"The properties file for `{resource_label}` (`{properties_yml_name}`) does not start with an underscore."
+    if expected_substr not in properties_yml_name:
+        return f"The properties file for `{resource_label}` (`{properties_yml_name}`) does not contain the expected substring (`{expected_substr}`)."
+    if not properties_yml_name.endswith(expected_suffix):
+        return f"The properties file for `{resource_label}` (`{properties_yml_name}`) does not end with `{expected_suffix}`."
+    return None
+
+
+def find_per_resource_properties_file_failure(
+    *, resource_label: str, original_file_path: str, patch_path: str
+) -> str | None:
+    """Find how a properties file breaks the one-file-per-resource convention.
+
+    The properties file must be the resource's own file with its extension replaced
+    by `.yml` (`macros/utils/cents_to_dollars.sql` is documented in
+    `macros/utils/cents_to_dollars.yml`): named after the resource's file and in
+    the same directory.
+
+    Args:
+        resource_label: How the resource is named in the failure message.
+        original_file_path: The resource's own file, relative to the project.
+        patch_path: The resource's `patch_path`, with or without dbt's
+            `<package>://` prefix.
+
+    Returns:
+        str | None: A failure message, or `None` if the file follows the convention.
+
+    """
+    # dbt prefixes patch_path with the package name (`my_package://macros/...`),
+    # which original_file_path does not carry.
+    patch_path_str = clean_path_str(patch_path)
+    _, sep, path_in_package = patch_path_str.partition("://")
+    documented_in = PurePosixPath(path_in_package if sep else patch_path_str)
+    own_file = clean_path_str(original_file_path)
+    if not own_file:
+        return f"`{resource_label}` has no file of its own in the manifest, so its properties file can't be placed."
+    expected = PurePosixPath(own_file).with_suffix(".yml")
+    if documented_in.as_posix() != expected.as_posix():
+        return f"`{resource_label}` is documented in `{documented_in.as_posix()}`, not in `{expected.as_posix()}` (its own file with `.yml`)."
+    return None
 
 
 _SEPARATOR = ">"

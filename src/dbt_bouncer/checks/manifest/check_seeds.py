@@ -1,15 +1,19 @@
+from pathlib import PurePosixPath
 from typing import Annotated
 
 from pydantic import Field
 
 from dbt_bouncer.check_framework.decorator import check, fail
 from dbt_bouncer.check_framework.exceptions import NestedDict
-from dbt_bouncer.enums import Criteria
+from dbt_bouncer.enums import Criteria, SeedPropertiesLayout
 from dbt_bouncer.types import JsonSchema, RegexPattern
 from dbt_bouncer.utils import (
+    clean_path_str,
     compile_pattern,
     find_meta_keys_criteria_failure,
     find_meta_schema_failure,
+    find_per_directory_properties_file_failure,
+    find_per_resource_properties_file_failure,
     get_clean_model_name,
     is_description_populated,
 )
@@ -293,3 +297,65 @@ def check_seed_names(seed, *, seed_name_pattern: RegexPattern):
         fail(
             f"`{get_clean_model_name(seed.unique_id)}` does not match the supplied regex `{seed_name_pattern.strip()}`."
         )
+
+
+@check(code="SE008")
+def check_seed_property_file_location(
+    seed, *, layout: SeedPropertiesLayout = SeedPropertiesLayout.PER_DIRECTORY
+):
+    """Seed properties files must follow the configured layout.
+
+    !!! info "Rationale"
+
+        Property files are only easy to find if their location is predictable. Two conventions are common. `per_directory` names one file per directory after the directory it documents, as `check_macro_property_file_location` and `check_model_property_file_location` do for macros and models: `_seeds.yml` for the seeds directly in `seeds/`, `_<directory>__seeds.yml` (e.g. `_lookups__seeds.yml`) for those in a sub-directory. `per_seed` gives each seed its own properties file beside its CSV file (e.g. `seeds/lookups/country_codes.yml` for `seeds/lookups/country_codes.csv`), which keeps diffs small and avoids merge conflicts when several people edit different seeds at once. Either works; mixing them within a project does not.
+
+    !!! note
+
+        [dbt's project structure guidance](https://docs.getdbt.com/best-practices/how-we-structure/5-the-rest-of-the-project) names no properties file for seeds; `per_directory` carries over its convention for macros (`_macros.yml`) and models (`_<directory>__models.yml`). As in `check_macro_property_file_location`, the first directory of the seed's path is taken to be the seed path, whatever its name, and the properties file's directory is not compared.
+
+    Parameters:
+        layout (Literal["per_directory", "per_seed"]): The properties file layout to enforce. `per_directory` requires `_seeds.yml` for a seed directly in the seed path, and otherwise a file that starts with an underscore, contains `_<sub>_<directories>` and ends with `__seeds.yml`. `per_seed` requires the properties file to be the seed's own file with `.csv` replaced by `.yml`: named after the seed and in the same directory. Both the name and the directory are checked, as no other check compares a seed's directory with its properties file's. A file named after one seed that also documents others fails for those others. Only `.yml` is accepted, not `.yaml`. Default: `per_directory`.
+
+    Receives:
+        seed (SeedNode): The SeedNode object to check.
+
+    Other Parameters:
+        description (str | None): Description of what the check does and why it is implemented.
+        exclude (str | list[str] | None): Regex pattern(s) to match the seed path. Seed paths that match any pattern will not be checked.
+        include (str | list[str] | None): Regex pattern(s) to match the seed path. Only seed paths that match any pattern will be checked.
+        severity (Literal["error", "warn"] | None): Severity level of the check. Default: `error`.
+
+    Example(s):
+        ```yaml
+        manifest_checks:
+            - name: check_seed_property_file_location
+        ```
+        ```yaml
+        manifest_checks:
+            - name: check_seed_property_file_location
+              layout: per_seed
+        ```
+
+    """
+    seed_name = get_clean_model_name(seed.unique_id)
+    if seed.patch_path is None:
+        fail(f"Seed `{seed_name}` is not defined in a `.yml` properties file.")
+    clean_patch_path = clean_path_str(seed.patch_path)
+    if not clean_patch_path:
+        fail(f"Seed `{seed_name}` has an invalid patch path.")
+
+    if layout == SeedPropertiesLayout.PER_SEED:
+        failure = find_per_resource_properties_file_failure(
+            resource_label=seed_name,
+            original_file_path=seed.original_file_path,
+            patch_path=clean_patch_path,
+        )
+    else:
+        failure = find_per_directory_properties_file_failure(
+            resource_label=seed_name,
+            original_file_path=seed.original_file_path,
+            properties_yml_name=PurePosixPath(clean_patch_path).name,
+            resource_type_plural="seeds",
+        )
+    if failure:
+        fail(failure)
