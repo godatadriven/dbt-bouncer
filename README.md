@@ -7,7 +7,7 @@
 | src/dbt\_bouncer/\_\_init\_\_.py                            |       13 |        0 |        4 |        0 |     100% |           |
 | src/dbt\_bouncer/artifact\_parsers/info\_schema.py          |      113 |        0 |       28 |        0 |     100% |           |
 | src/dbt\_bouncer/artifact\_parsers/parser.py                |      182 |        0 |       58 |        0 |     100% |           |
-| src/dbt\_bouncer/artifact\_types.py                         |      197 |        0 |        0 |        0 |     100% |           |
+| src/dbt\_bouncer/artifact\_types.py                         |      199 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/check\_framework/\_\_init\_\_.py           |        5 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/check\_framework/base.py                   |       38 |        0 |        2 |        0 |     100% |           |
 | src/dbt\_bouncer/check\_framework/context.py                |      100 |        0 |       38 |        0 |     100% |           |
@@ -25,9 +25,9 @@
 | src/dbt\_bouncer/checks/info\_schema/sources.py             |       11 |        0 |        4 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/check\_exposures.py        |       56 |        0 |       26 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/check\_lineage.py          |       37 |        0 |       16 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/check\_macros.py           |      153 |        0 |       80 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/check\_macros.py           |      144 |        0 |       74 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/check\_metadata.py         |       10 |        0 |        2 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/check\_seeds.py            |       45 |        0 |       14 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/check\_seeds.py            |       59 |        0 |       22 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/check\_semantic\_models.py |       14 |        0 |        8 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/check\_snapshots.py        |       55 |        0 |       26 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/check\_tests.py            |       35 |        0 |       18 |        0 |     100% |           |
@@ -35,9 +35,9 @@
 | src/dbt\_bouncer/checks/manifest/models/\_\_init\_\_.py     |        0 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/access.py           |       55 |        0 |       24 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/code.py             |      145 |        0 |       70 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/models/columns.py          |      153 |        0 |       76 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/models/columns.py          |      158 |        0 |       76 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/description.py      |       56 |        0 |       26 |        0 |     100% |           |
-| src/dbt\_bouncer/checks/manifest/models/directories.py      |       67 |        0 |       34 |        0 |     100% |           |
+| src/dbt\_bouncer/checks/manifest/models/directories.py      |       70 |        0 |       36 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/lineage.py          |      107 |        0 |       48 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/meta.py             |       23 |        0 |        6 |        0 |     100% |           |
 | src/dbt\_bouncer/checks/manifest/models/naming.py           |       21 |        0 |        8 |        0 |     100% |           |
@@ -76,7 +76,7 @@
 | src/dbt\_bouncer/configuration\_file/parser.py              |       57 |        0 |       10 |        0 |     100% |           |
 | src/dbt\_bouncer/configuration\_file/validator.py           |      467 |        0 |      190 |        0 |     100% |           |
 | src/dbt\_bouncer/context.py                                 |       62 |        0 |        0 |        0 |     100% |           |
-| src/dbt\_bouncer/enums.py                                   |      244 |        0 |        0 |        0 |     100% |           |
+| src/dbt\_bouncer/enums.py                                   |      251 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/exceptions.py                              |        6 |        0 |        0 |        0 |     100% |           |
 | src/dbt\_bouncer/executor.py                                |       60 |        0 |       18 |        0 |     100% |           |
 | src/dbt\_bouncer/json\_utils.py                             |       37 |        0 |       12 |        0 |     100% |           |
@@ -93,9 +93,9 @@
 | src/dbt\_bouncer/sql\_utils.py                              |      102 |        0 |       50 |        0 |     100% |           |
 | src/dbt\_bouncer/testing.py                                 |       92 |        0 |       26 |        0 |     100% |           |
 | src/dbt\_bouncer/types.py                                   |       92 |        0 |       38 |        0 |     100% |           |
-| src/dbt\_bouncer/utils.py                                   |      417 |        0 |      158 |        0 |     100% |           |
+| src/dbt\_bouncer/utils.py                                   |      445 |        0 |      172 |        0 |     100% |           |
 | src/dbt\_bouncer/version.py                                 |        2 |        0 |        0 |        0 |     100% |           |
-| **TOTAL**                                                   | **5750** |    **0** | **1990** |    **0** | **100%** |           |
+| **TOTAL**                                                   | **5800** |    **0** | **2008** |    **0** | **100%** |           |
 
 
 ## Setup coverage badge
