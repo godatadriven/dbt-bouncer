@@ -125,6 +125,8 @@ manifest_checks:
 
   # Macros
   - name: check_macro_arguments_description_populated
+  - name: check_macro_arguments_type_populated
+    severity: warn # The test project's macros document their arguments without a type, and the committed artifacts are frozen
   - name: check_macro_code_does_not_contain_regexp_pattern
     regexp_pattern: .*[i][f][n][u][l][l].*
   - name: check_macro_description_populated

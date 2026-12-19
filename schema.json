@@ -2895,6 +2895,126 @@
       "title": "CheckMacroArgumentsDescriptionPopulated",
       "type": "object"
     },
+    "CheckMacroArgumentsTypePopulated": {
+      "additionalProperties": false,
+      "description": "Macro arguments must have a populated type.\n\nEach argument in the macro's signature, those with a default included, must be listed in the properties file with a non-empty `type`. As for `check_macro_arguments_description_populated`, a macro that lists no arguments in the manifest is not checked, and an argument listed but absent from the signature is ignored. Whether the type is one dbt accepts is left to dbt, which warns about an invalid type when `validate_macro_args` is enabled.\n\n!!! info \"Rationale\"\n\n    An argument's type tells a caller what to pass: a relation, a column name, a list of strings. dbt shows it in the documentation site and, with the `validate_macro_args` flag (on by default in dbt 1.12), checks the documented arguments against the macro's signature and warns about a type it does not recognise. An argument documented without a type escapes that check and leaves the caller guessing, and a description, which `check_macro_arguments_description_populated` requires, is no substitute: it is free text that dbt cannot validate.\n\nReceives:\n    macro (Macros): The Macros object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the macro path. Macro paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the macro path. Only macro paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        - name: check_macro_arguments_type_populated\n    ```\n    ```yaml\n    # Only \"common\" macros need to have the types of their arguments populated\n    manifest_checks:\n        - name: check_macro_arguments_type_populated\n          include: ^macros/common\n    ```",
+      "properties": {
+        "code": {
+          "const": "MA012",
+          "default": "MA012",
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Description of what the check does and why it is implemented.",
+          "title": "Description"
+        },
+        "exclude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to exclude. A list matches if any pattern matches.",
+          "title": "Exclude"
+        },
+        "include": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Regexp(s) to match which paths to include. A list matches if any pattern matches.",
+          "title": "Include"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelLanguage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models written in the specified language."
+        },
+        "materialization": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Materialization"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Limit check to models with the specified materialization."
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "dbt-style node selector limiting which resources the check runs against (e.g. 'tag:finance', '+orders', 'stg_*,tag:critical').",
+          "title": "Selector"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CheckSeverity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": "error",
+          "description": "Severity of the check, one of 'error' or 'warn'."
+        },
+        "name": {
+          "const": "check_macro_arguments_type_populated",
+          "default": "check_macro_arguments_type_populated",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "title": "CheckMacroArgumentsTypePopulated",
+      "type": "object"
+    },
     "CheckMacroCodeDoesNotContainRegexpPattern": {
       "additionalProperties": false,
       "description": "The raw code for a macro must not match the specified regexp pattern.\n\n!!! info \"Rationale\"\n\n    Teams often settle on preferred SQL patterns \u2014 using `COALESCE` instead of `IFNULL`, or avoiding hardcoded warehouse-specific functions \u2014 but these conventions are easy to forget in macros that are written less frequently than models. This check provides a lightweight way to enforce banned patterns and flag code that uses deprecated or non-portable SQL constructs before they propagate across the project.\n\nParameters:\n    regexp_pattern (str): The regexp pattern that should not be matched by the macro code.\n\nReceives:\n    macro (Macros): The Macros object to check.\n\nOther Parameters:\n    description (str | None): Description of what the check does and why it is implemented.\n    exclude (str | list[str] | None): Regex pattern(s) to match the macro path. Macro paths that match any pattern will not be checked.\n    include (str | list[str] | None): Regex pattern(s) to match the macro path. Only macro paths that match any pattern will be checked.\n    severity (Literal[\"error\", \"warn\"] | None): Severity level of the check. Default: `error`.\n\nExample(s):\n    ```yaml\n    manifest_checks:\n        # Prefer `coalesce` over `ifnull`: [https://docs.sqlfluff.com/en/stable/rules.html#sqlfluff.rules.sphinx.Rule_CV02](https://docs.sqlfluff.com/en/stable/rules.html#sqlfluff.rules.sphinx.Rule_CV02)\n        - name: check_macro_code_does_not_contain_regexp_pattern\n          regexp_pattern: .*[i][f][n][u][l][l].*\n    ```",
@@ -19230,6 +19350,7 @@
             "check_lineage_seed_cannot_be_used": "#/$defs/CheckLineageSeedCannotBeUsed",
             "check_lineage_source_cannot_be_used": "#/$defs/CheckLineageSourceCannotBeUsed",
             "check_macro_arguments_description_populated": "#/$defs/CheckMacroArgumentsDescriptionPopulated",
+            "check_macro_arguments_type_populated": "#/$defs/CheckMacroArgumentsTypePopulated",
             "check_macro_code_does_not_contain_regexp_pattern": "#/$defs/CheckMacroCodeDoesNotContainRegexpPattern",
             "check_macro_description_populated": "#/$defs/CheckMacroDescriptionPopulated",
             "check_macro_has_meta_keys": "#/$defs/CheckMacroHasMetaKeys",
@@ -19386,6 +19507,9 @@
           },
           {
             "$ref": "#/$defs/CheckMacroArgumentsDescriptionPopulated"
+          },
+          {
+            "$ref": "#/$defs/CheckMacroArgumentsTypePopulated"
           },
           {
             "$ref": "#/$defs/CheckMacroCodeDoesNotContainRegexpPattern"
