@@ -40,6 +40,92 @@ def _kwargs_value(kwargs, key):
     return getattr(kwargs, key, "")
 
 
+def _constraint_type(constraint):
+    """Return a constraint's type as text, whether dbt gives it as an enum or a string.
+
+    Returns:
+        str: The constraint type, e.g. ``primary_key``.
+
+    """
+    constraint_type = getattr(constraint, "type", None)
+    if hasattr(constraint_type, "value"):
+        return constraint_type.value
+    return str(constraint_type or "")
+
+
+# The package tests that declare a key over a list of columns, by
+# ``namespace.name``, and the kwarg holding the list.
+_COLUMN_LIST_KEY_TESTS = {
+    "dbt_expectations.expect_compound_columns_to_be_unique": "column_list",
+    "dbt_utils.unique_combination_of_columns": "combination_of_columns",
+}
+
+
+def _single_key_column(names):
+    """Return the one column a key is over, or ``None`` unless it is over exactly one.
+
+    Returns:
+        str | None: The column name, or ``None`` for anything but a list of one string.
+
+    """
+    if isinstance(names, list) and len(names) == 1 and isinstance(names[0], str):
+        return names[0]
+    return None
+
+
+def _single_column_key_columns(model, ctx):
+    """Return the columns that are, each on its own, a unique key of the model.
+
+    A column counts when it has dbt's built-in `unique` test, a
+    `dbt_utils.unique_combination_of_columns` or
+    `dbt_expectations.expect_compound_columns_to_be_unique` test over it alone, or a
+    `primary_key` constraint over it alone: on the model, or on the column when no
+    other column has one (several column-level ones make a composite key). A test
+    with a `where` config or a `row_condition` does not count, nor does a key over
+    several columns.
+
+    Returns:
+        set[str]: The column names, as the properties file and tests spell them.
+
+    """
+    key_columns: set[str] = set()
+    for test in ctx.tests_by_attached_node.get(model.unique_id, []):
+        test_metadata = getattr(test, "test_metadata", None)
+        if not test_metadata or getattr(getattr(test, "config", None), "where", None):
+            continue
+        kwargs = _test_kwargs(test_metadata)
+        if _kwargs_value(kwargs, "row_condition"):
+            continue
+        name = getattr(test_metadata, "name", "")
+        namespace = getattr(test_metadata, "namespace", None)
+        if name == "unique" and namespace is None:
+            column_name = _kwargs_value(kwargs, "column_name") or getattr(
+                test, "column_name", ""
+            )
+        elif column_list_kwarg := _COLUMN_LIST_KEY_TESTS.get(f"{namespace}.{name}"):
+            column_name = _single_key_column(_kwargs_value(kwargs, column_list_kwarg))
+        else:
+            continue
+        if column_name:
+            key_columns.add(column_name)
+
+    column_primary_keys = [
+        col_name
+        for col_name, col in (model.columns or {}).items()
+        if any(
+            _constraint_type(c) == "primary_key"
+            for c in getattr(col, "constraints", None) or []
+        )
+    ]
+    if len(column_primary_keys) == 1:
+        key_columns.update(column_primary_keys)
+    for constraint in model.constraints or []:
+        column_name = _single_key_column(getattr(constraint, "columns", None))
+        if _constraint_type(constraint) == "primary_key" and column_name:
+            key_columns.add(column_name)
+    return key_columns
+
+
 def _relationship_test_metadata(model_unique_id, ctx):
     """Return the `relationships` test metadata attached to a model.
 
@@ -157,6 +243,7 @@ def check_model_column_has_specified_test(
     ctx,
     *,
     column_name_pattern: RegexPattern,
+    skip_single_column_keys: bool = False,
     test_name: str,
 ):
     """Columns declared in a model's properties file that match the specified regexp pattern must have a specified test.
@@ -169,6 +256,7 @@ def check_model_column_has_specified_test(
 
     Parameters:
         column_name_pattern (str): Regex pattern to match the column name.
+        skip_single_column_keys (bool): Leave out each column that is, on its own, a unique key of the model, so that a pattern such as `_key$` does not also select the model's own key. A column counts when it has dbt's built-in `unique` test, a `dbt_utils.unique_combination_of_columns` or `dbt_expectations.expect_compound_columns_to_be_unique` test over it alone, or a `primary_key` constraint over it alone: on the model, or on the column when no other column of the model has one. Any such column counts, an alternate key included (and a one-to-one model's key that is also a foreign key). A test with a `where` config or a `row_condition` does not count, nor does a key over several columns: their columns are usually foreign keys. Default: `False`.
         test_name (str): Name of the test to check for.
 
     Receives:
@@ -190,14 +278,26 @@ def check_model_column_has_specified_test(
               column_name_pattern: ^is_.*
               test_name: not_null
         ```
+        ```yaml
+        manifest_checks:
+            - name: check_model_column_has_specified_test
+              description: Every `_id` column but the model's own key must have a `relationships` test.
+              column_name_pattern: .*_id$
+              skip_single_column_keys: true
+              test_name: relationships
+        ```
 
     """
     compiled_column_name_pattern = compile_pattern(column_name_pattern.strip())
     columns = model.columns or {}
+    key_columns = (
+        _single_column_key_columns(model, ctx) if skip_single_column_keys else set()
+    )
     columns_to_check = [
         col_name
         for col_name in columns
         if compiled_column_name_pattern.match(str(col_name)) is not None
+        and col_name not in key_columns
     ]
 
     tested_columns = set()
@@ -495,6 +595,7 @@ def check_model_columns_have_relationship_tests(
     ctx,
     *,
     column_name_pattern: RegexPattern,
+    skip_single_column_keys: bool = False,
     target_column_pattern: RegexPattern | None = None,
     target_model_pattern: RegexPattern | None = None,
 ):
@@ -506,6 +607,7 @@ def check_model_columns_have_relationship_tests(
 
     Parameters:
         column_name_pattern (str): Regex pattern to match column names that require a relationships test.
+        skip_single_column_keys (bool): Leave out each column that is, on its own, a unique key of the model, so that a pattern such as `_key$` does not also select the model's own key. A column counts when it has dbt's built-in `unique` test, a `dbt_utils.unique_combination_of_columns` or `dbt_expectations.expect_compound_columns_to_be_unique` test over it alone, or a `primary_key` constraint over it alone: on the model, or on the column when no other column of the model has one. Any such column counts, an alternate key included (and a one-to-one model's key that is also a foreign key). A test with a `where` config or a `row_condition` does not count, nor does a key over several columns: their columns are usually foreign keys. Default: `False`.
         target_column_pattern (str | None): Regex pattern the target column (`field`) of the relationships test must match. If not provided, any target column is accepted.
         target_model_pattern (str | None): Regex pattern the target model of the relationships test must match. If not provided, any target model is accepted.
 
@@ -533,15 +635,26 @@ def check_model_columns_have_relationship_tests(
               target_column_pattern: "_pk$"
               target_model_pattern: "^dim_|^fact_"
         ```
+        ```yaml
+        manifest_checks:
+            - name: check_model_columns_have_relationship_tests
+              description: Every `_key` column of a fact but its own key must reference a dimension.
+              column_name_pattern: "_key$"
+              skip_single_column_keys: true
+              include: ^models/marts/facts
+        ```
 
     """
     columns = model.columns or {}
     failing_columns: dict[str, str] = {}
 
     relationship_tests = _relationship_test_metadata(model.unique_id, ctx)
+    key_columns = (
+        _single_column_key_columns(model, ctx) if skip_single_column_keys else set()
+    )
 
     for col_name in columns:
-        if not re.search(column_name_pattern, col_name):
+        if not re.search(column_name_pattern, col_name) or col_name in key_columns:
             continue
 
         reason = _relationship_column_failure(
@@ -676,9 +789,7 @@ def check_model_single_primary_key(model):
     for col_name, col in columns.items():
         constraints = getattr(col, "constraints", None) or []
         for c in constraints:
-            c_type = getattr(c, "type", None)
-            type_str = c_type.value if hasattr(c_type, "value") else str(c_type or "")
-            if type_str == "primary_key":
+            if _constraint_type(c) == "primary_key":
                 pk_columns.append(col_name)
                 break
     if len(pk_columns) > 1:

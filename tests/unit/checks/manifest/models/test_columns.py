@@ -1179,3 +1179,322 @@ class TestCheckModelColumnNames:
             model={"columns": _cols("CustomerId", "customer_id")},
             match=r"has columns \(\['CustomerId'\]\) that do not match the supplied regex: `\[a-z_\]\*`\.",
         )
+
+
+def _unique_test(
+    column_name: str, *, namespace: str | None = None, where: str | None = None
+) -> dict:
+    """Build a `unique` test node on a column of the default model.
+
+    Returns:
+        dict: A manifest test node dict.
+
+    """
+    return {
+        "column_name": column_name,
+        "config": {"where": where},
+        "test_metadata": {
+            "name": "unique",
+            "namespace": namespace,
+            "kwargs": {"column_name": column_name},
+        },
+    }
+
+
+def _combination_test(columns, *, where: str | None = None) -> dict:
+    """Build a `dbt_utils.unique_combination_of_columns` test node.
+
+    Returns:
+        dict: A manifest test node dict.
+
+    """
+    return {
+        "column_name": None,
+        "config": {"where": where},
+        "test_metadata": {
+            "name": "unique_combination_of_columns",
+            "namespace": "dbt_utils",
+            "kwargs": {"combination_of_columns": columns},
+        },
+    }
+
+
+def _order_cols(*, constraint_type=None) -> dict:
+    """Build the columns of an `orders` model: its key and a foreign key.
+
+    `order_key` gets a column-level constraint of `constraint_type`, if given.
+
+    Returns:
+        dict: A `columns` mapping keyed by column name.
+
+    """
+    columns = _cols("order_key", "customer_key")
+    if constraint_type is not None:
+        columns["order_key"]["constraints"] = [{"type": constraint_type}]
+    return columns
+
+
+# Each case declares (or fails to declare) `order_key` as a single-column key of
+# an `orders` model whose columns are `order_key` and `customer_key`. Only
+# `customer_key` has the required test, so the check passes with
+# `skip_single_column_keys` only when `order_key` is such a key.
+_KEY_CASES = [
+    pytest.param(
+        {"columns": _order_cols()}, [_unique_test("order_key")], True, id="unique_test"
+    ),
+    pytest.param(
+        {"columns": _order_cols()},
+        [{"column_name": "order_key", "test_metadata": {"name": "unique"}}],
+        True,
+        id="unique_test_without_kwargs_reads_the_node_column",
+    ),
+    pytest.param(
+        {"columns": _order_cols()},
+        [_combination_test(["order_key"])],
+        True,
+        id="unique_combination_of_columns_over_one_column",
+    ),
+    pytest.param(
+        {"columns": _order_cols()},
+        [
+            {
+                "column_name": None,
+                "test_metadata": {
+                    "name": "expect_compound_columns_to_be_unique",
+                    "namespace": "dbt_expectations",
+                    "kwargs": {"column_list": ["order_key"]},
+                },
+            }
+        ],
+        True,
+        id="expect_compound_columns_to_be_unique_over_one_column",
+    ),
+    pytest.param(
+        {
+            "columns": _order_cols(),
+            "constraints": [{"type": "primary_key", "columns": ["order_key"]}],
+        },
+        [],
+        True,
+        id="model_level_primary_key_constraint_over_one_column",
+    ),
+    pytest.param(
+        {
+            "columns": _order_cols(),
+            "constraints": [
+                SimpleNamespace(type=_ConstraintType.PRIMARY_KEY, columns=["order_key"])
+            ],
+        },
+        [],
+        True,
+        id="model_level_primary_key_constraint_enum",
+    ),
+    pytest.param(
+        {
+            "columns": _order_cols(),
+            "constraints": [SimpleNamespace(type="primary_key", columns=["order_key"])],
+        },
+        [],
+        True,
+        id="model_level_primary_key_constraint_text",
+    ),
+    pytest.param(
+        {"columns": _order_cols(constraint_type="primary_key")},
+        [],
+        True,
+        id="column_level_primary_key_constraint",
+    ),
+    pytest.param({"columns": _order_cols()}, [], False, id="no_key_declared"),
+    pytest.param(
+        {"columns": _order_cols()},
+        [_unique_test("order_key", where="is_current")],
+        False,
+        id="unique_test_with_a_where_is_not_a_key",
+    ),
+    pytest.param(
+        {"columns": _order_cols()},
+        [_combination_test(["order_key"], where="is_current")],
+        False,
+        id="combination_test_with_a_where_is_not_a_key",
+    ),
+    # A composite key's columns are usually foreign keys, so none is skipped.
+    pytest.param(
+        {"columns": _order_cols()},
+        [_combination_test(["order_key", "customer_key"])],
+        False,
+        id="composite_key_test_skips_nothing",
+    ),
+    pytest.param(
+        {
+            "columns": _order_cols(),
+            "constraints": [
+                {"type": "primary_key", "columns": ["order_key", "customer_key"]}
+            ],
+        },
+        [],
+        False,
+        id="composite_primary_key_constraint_skips_nothing",
+    ),
+    # Several column-level primary keys make a composite key.
+    pytest.param(
+        {
+            "columns": {
+                name: {"name": name, "constraints": [{"type": "primary_key"}]}
+                for name in ("order_key", "customer_key")
+            }
+        },
+        [],
+        False,
+        id="two_column_level_primary_keys_skip_nothing",
+    ),
+    pytest.param(
+        {"columns": _order_cols()},
+        [
+            {
+                "column_name": None,
+                "test_metadata": {
+                    "name": "expect_compound_columns_to_be_unique",
+                    "namespace": "dbt_expectations",
+                    "kwargs": {
+                        "column_list": ["order_key"],
+                        "row_condition": "is_current",
+                    },
+                },
+            }
+        ],
+        False,
+        id="compound_test_with_a_row_condition_is_not_a_key",
+    ),
+    pytest.param(
+        {"columns": _order_cols(constraint_type="not_null")},
+        [],
+        False,
+        id="column_level_not_null_constraint_is_not_a_key",
+    ),
+    pytest.param(
+        {
+            "columns": _order_cols(),
+            "constraints": [{"type": "unique", "columns": ["order_key"]}],
+        },
+        [],
+        False,
+        id="model_level_unique_constraint_is_not_a_key",
+    ),
+    pytest.param(
+        {"columns": _order_cols()},
+        [_unique_test("order_key", namespace="my_package")],
+        False,
+        id="unique_test_from_a_package_is_not_a_key",
+    ),
+    # Column lists that are not a list of one string name no single column: a
+    # string must not be split into characters, nor a nested list raise.
+    pytest.param(
+        {"columns": _order_cols()},
+        [
+            {"column_name": None, "test_metadata": {"name": "unique"}},
+            {"column_name": "order_key", "test_metadata": None},
+            _combination_test("order_key"),
+            _combination_test([["order_key"]]),
+            _combination_test(None),
+        ],
+        False,
+        id="tests_naming_no_single_column_are_ignored",
+    ),
+    pytest.param(
+        {"columns": _order_cols()},
+        [
+            {
+                **_unique_test("order_key"),
+                "attached_node": "model.package_name.model_2",
+            },
+        ],
+        False,
+        id="key_test_on_another_model_is_ignored",
+    ),
+]
+
+
+class TestSkipSingleColumnKeys:
+    @pytest.mark.parametrize(("model_override", "key_tests", "skipped"), _KEY_CASES)
+    @pytest.mark.parametrize("skip_single_column_keys", [True, False])
+    def test_check_model_columns_have_relationship_tests(
+        self, model_override, key_tests, skipped, skip_single_column_keys
+    ):
+        check_fn = check_passes if skipped and skip_single_column_keys else check_fails
+        check_fn(
+            "check_model_columns_have_relationship_tests",
+            column_name_pattern="_key$",
+            skip_single_column_keys=skip_single_column_keys,
+            model=model_override,
+            ctx_tests=[*key_tests, _rel_test("customer_key")],
+        )
+
+    @pytest.mark.parametrize(("model_override", "key_tests", "skipped"), _KEY_CASES)
+    @pytest.mark.parametrize("skip_single_column_keys", [True, False])
+    def test_check_model_column_has_specified_test(
+        self, model_override, key_tests, skipped, skip_single_column_keys
+    ):
+        check_fn = check_passes if skipped and skip_single_column_keys else check_fails
+        check_fn(
+            "check_model_column_has_specified_test",
+            column_name_pattern=".*_key$",
+            skip_single_column_keys=skip_single_column_keys,
+            test_name="not_null",
+            model=model_override,
+            ctx_tests=[*key_tests, _col_test("customer_key")],
+        )
+
+    def test_fact_skips_its_own_key_but_not_its_composite_of_foreign_keys(self):
+        check_fails(
+            "check_model_columns_have_relationship_tests",
+            column_name_pattern="_key$",
+            skip_single_column_keys=True,
+            model={"columns": _cols("fact_key", "account_key", "security_key")},
+            ctx_tests=[
+                _unique_test("fact_key"),
+                _combination_test(["account_key", "security_key"]),
+            ],
+            match=(
+                r"missing required `relationships` tests: \{"
+                r"'account_key': 'no relationships test found', "
+                r"'security_key': 'no relationships test found'\}"
+            ),
+        )
+
+    def test_versioned_model_reads_the_tests_of_its_version(self):
+        versioned_id = "model.package_name.model_1.v1"
+        check_passes(
+            "check_model_columns_have_relationship_tests",
+            column_name_pattern="_key$",
+            skip_single_column_keys=True,
+            model={"unique_id": versioned_id, "columns": _order_cols()},
+            ctx_tests=[
+                {**_unique_test("order_key"), "attached_node": versioned_id},
+                {**_rel_test("customer_key"), "attached_node": versioned_id},
+            ],
+        )
+
+    def test_relationship_failure_lists_only_the_columns_not_skipped(self):
+        check_fails(
+            "check_model_columns_have_relationship_tests",
+            column_name_pattern="_key$",
+            skip_single_column_keys=True,
+            model={"columns": _cols("order_key", "line_key", "customer_key")},
+            ctx_tests=[_unique_test("order_key")],
+            match=(
+                r"missing required `relationships` tests: \{"
+                r"'line_key': 'no relationships test found', "
+                r"'customer_key': 'no relationships test found'\}"
+            ),
+        )
+
+    def test_specified_test_failure_lists_only_the_columns_not_skipped(self):
+        check_fails(
+            "check_model_column_has_specified_test",
+            column_name_pattern=".*_key$",
+            skip_single_column_keys=True,
+            test_name="not_null",
+            model={"columns": _cols("order_key", "line_key", "customer_key")},
+            ctx_tests=[_unique_test("order_key")],
+            match=r"should have a `not_null` test: \['line_key', 'customer_key'\]",
+        )
