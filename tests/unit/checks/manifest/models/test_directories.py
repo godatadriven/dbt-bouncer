@@ -90,6 +90,62 @@ class TestCheckModelDirectories:
             permitted_sub_directories=permitted_sub_directories,
         )
 
+    # The directory checked is the path component the match ends before, or the
+    # one it ends inside.
+    _INCLUDE_BOUNDARY_CASES = (
+        pytest.param("", "models", id="empty"),
+        pytest.param("models", "staging", id="models"),
+        pytest.param("^models", "staging", id="anchored_models"),
+        pytest.param("models/", "staging", id="models_trailing_slash"),
+        pytest.param("^models[/]", "staging", id="match_ends_after_slash"),
+        pytest.param("^models/staging", "crm", id="anchored_models_staging"),
+        pytest.param("^models/sta", "staging", id="match_ends_mid_directory"),
+        pytest.param("^models/staging/c", "crm", id="match_ends_mid_sub_directory"),
+    )
+
+    @pytest.mark.parametrize(("include", "checked_directory"), _INCLUDE_BOUNDARY_CASES)
+    def test_include_boundary_passes_on_checked_directory(
+        self, include, checked_directory
+    ):
+        check_passes(
+            "check_model_directories",
+            include=include,
+            model=_model_at("models/staging/crm/stg_model_1.sql"),
+            permitted_sub_directories=[checked_directory],
+        )
+
+    @pytest.mark.parametrize(("include", "checked_directory"), _INCLUDE_BOUNDARY_CASES)
+    def test_include_boundary_fails_naming_checked_directory(
+        self, include, checked_directory
+    ):
+        check_fails(
+            "check_model_directories",
+            include=include,
+            model=_model_at("models/staging/crm/stg_model_1.sql"),
+            permitted_sub_directories=["other"],
+            match=rf"is located in the `{checked_directory}` sub-directory",
+        )
+
+    def test_include_prefix_of_sibling_directory_checks_the_sibling(self):
+        # `^models/staging` is a prefix of `staging_v2` too, so the match ends
+        # inside that directory's name and the whole name is checked.
+        check_fails(
+            "check_model_directories",
+            include="^models/staging",
+            model=_model_at("models/staging_v2/crm/stg_model_1.sql"),
+            permitted_sub_directories=["crm"],
+            match=r"is located in the `staging_v2` sub-directory",
+        )
+
+    def test_include_ending_inside_file_name_finds_no_sub_directory(self):
+        check_fails(
+            "check_model_directories",
+            include="^models/staging/crm/stg",
+            model=_model_at("models/staging/crm/stg_model_1.sql"),
+            permitted_sub_directories=["crm"],
+            match=r"is not located in a valid sub-directory",
+        )
+
     @pytest.mark.parametrize("include", ["^models/.*", "models/staging.*"])
     def test_include_matching_the_whole_path_fails_with_guidance(self, include):
         # A trailing `.*` consumes the file name too, leaving no sub-directory to

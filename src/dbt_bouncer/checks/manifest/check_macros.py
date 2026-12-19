@@ -7,13 +7,15 @@ from pydantic import Field
 
 from dbt_bouncer.check_framework.decorator import check, fail
 from dbt_bouncer.check_framework.exceptions import NestedDict
-from dbt_bouncer.enums import Criteria
+from dbt_bouncer.enums import Criteria, MacroPropertiesLayout
 from dbt_bouncer.types import JsonSchema, RegexPattern
 from dbt_bouncer.utils import (
     clean_path_str,
     compile_pattern,
     find_meta_keys_criteria_failure,
     find_meta_schema_failure,
+    find_per_directory_properties_file_failure,
+    find_per_resource_properties_file_failure,
     is_description_populated,
 )
 
@@ -26,7 +28,7 @@ def _get_jinja_environment() -> "Environment":
     """Build the Jinja environment used to parse macro source.
 
     Deferred and cached: jinja2 adds ~25ms to import time but is only needed
-    by `check_macro_arguments_description_populated`.
+    by the checks that parse a macro's signature.
 
     Returns:
         Environment: A Jinja environment that tolerates dbt's custom tags.
@@ -55,8 +57,9 @@ def _parse_macro_argument_names(macro_sql: str) -> list[str]:
     """Return the argument names declared in a macro's Jinja signature.
 
     Handles "true" macros, materializations (which have no arguments), and
-    generic tests. Shared by `check_macro_arguments_description_populated` and
-    `check_macro_max_number_of_arguments` so both agree on what counts as an
+    generic tests. Shared by `check_macro_arguments_description_populated`,
+    `check_macro_arguments_type_populated` and
+    `check_macro_max_number_of_arguments` so all agree on what counts as an
     argument.
 
     Args:
@@ -165,6 +168,58 @@ def check_macro_arguments_description_populated(
     if non_complying_args != []:
         fail(
             f"Macro `{macro.name}` does not have a populated description for the following argument(s): {non_complying_args}."
+        )
+
+
+@check(code="MA012")
+def check_macro_arguments_type_populated(macro):
+    """Macro arguments must have a populated type.
+
+    Each argument in the macro's signature, those with a default included, must be listed in the properties file with a non-empty `type`. As for `check_macro_arguments_description_populated`, a macro that lists no arguments in the manifest is not checked, and an argument listed but absent from the signature is ignored. Whether the type is one dbt accepts is left to dbt, which warns about an invalid type when `validate_macro_args` is enabled.
+
+    !!! info "Rationale"
+
+        An argument's type tells a caller what to pass: a relation, a column name, a list of strings. dbt shows it in the documentation site and, with the `validate_macro_args` flag (on by default in dbt 1.12), checks the documented arguments against the macro's signature and warns about a type it does not recognise. An argument documented without a type escapes that check and leaves the caller guessing, and a description, which `check_macro_arguments_description_populated` requires, is no substitute: it is free text that dbt cannot validate.
+
+    Receives:
+        macro (Macros): The Macros object to check.
+
+    Other Parameters:
+        description (str | None): Description of what the check does and why it is implemented.
+        exclude (str | list[str] | None): Regex pattern(s) to match the macro path. Macro paths that match any pattern will not be checked.
+        include (str | list[str] | None): Regex pattern(s) to match the macro path. Only macro paths that match any pattern will be checked.
+        severity (Literal["error", "warn"] | None): Severity level of the check. Default: `error`.
+
+    Example(s):
+        ```yaml
+        manifest_checks:
+            - name: check_macro_arguments_type_populated
+        ```
+        ```yaml
+        # Only "common" macros need to have the types of their arguments populated
+        manifest_checks:
+            - name: check_macro_arguments_type_populated
+              include: ^macros/common
+        ```
+
+    """
+    if not macro.arguments:
+        return
+
+    # As in `check_macro_arguments_description_populated`, the first entry for
+    # an argument documented twice is the one judged.
+    documented_types: dict[str, str] = {}
+    for argument in macro.arguments:
+        documented_types.setdefault(argument.name, str(argument.type or ""))
+    non_complying_args = [
+        arg
+        for arg in _parse_macro_argument_names(macro.macro_sql)
+        if not documented_types.get(arg, "").strip()
+    ]
+
+    if non_complying_args:
+        fail(
+            f"Macro `{macro.name}` does not have a populated type for the following argument(s): {non_complying_args}."
         )
 
 
@@ -605,12 +660,21 @@ def check_macro_names(macro, *, macro_name_pattern: RegexPattern):
 
 
 @check(code="MA010")
-def check_macro_property_file_location(macro):
-    """Macro properties files must follow the guidance provided by dbt [here](https://docs.getdbt.com/best-practices/how-we-structure/5-the-rest-of-the-project#how-we-use-the-other-folders).
+def check_macro_property_file_location(
+    macro, *, layout: MacroPropertiesLayout = MacroPropertiesLayout.PER_DIRECTORY
+):
+    """Macro properties files must follow the configured layout.
 
     !!! info "Rationale"
 
-        dbt's official project structure guidance recommends placing macro property files in predictable, consistently named YAML files alongside the macros they describe. Projects that scatter `.yml` files arbitrarily make it harder to locate documentation, run automated checks, and onboard new engineers. Enforcing the standard naming convention keeps the project structure navigable and aligned with community best practices.
+        Property files are only easy to find if their location is predictable. Two conventions are common. `per_directory` follows [dbt's project structure guidance](https://docs.getdbt.com/best-practices/how-we-structure/5-the-rest-of-the-project#how-we-use-the-other-folders): one `_macros.yml` for the macros directly in `macros/`, and one file per sub-directory named after it (e.g. `_utils__macros.yml`). `per_macro` gives each macro file its own properties file beside it (e.g. `macros/utils/cents_to_dollars.yml` for `macros/utils/cents_to_dollars.sql`), which keeps diffs small and avoids merge conflicts when several people edit different macros at once. Either works; mixing them within a project does not.
+
+    !!! note "The `per_macro` layout"
+
+        The properties file is named after the macro's `.sql` file, not after the macro. The two can differ: dbt stores a generic test written as `{% test not_empty %}` in `tests/generic/not_empty.sql` as the macro `test_not_empty`, and its properties file is `tests/generic/not_empty.yml`. When one `.sql` file defines several macros, they are all documented in the one `.yml` named after that file, and a macro documented in another file's properties file (`date_spine.yml` documenting a macro from `utils.sql`) fails.
+
+    Parameters:
+        layout (Literal["per_directory", "per_macro"]): The properties file layout to enforce. `per_directory` requires `_macros.yml` for a macro directly in the root directory, and otherwise a file that starts with an underscore, contains `_<sub>_<directories>` and ends with `__macros.yml`; generic tests under `tests/` are not checked. `per_macro` requires the properties file to be the macro's own file with `.sql` replaced by `.yml`, generic tests included: named after the file, not the macro, and in the same directory. Both the name and the directory are checked, as no other check compares a macro's directory with its properties file's. Only `.yml` is accepted, not `.yaml`. Default: `per_directory`.
 
     Receives:
         macro (Macros): The Macros object to check.
@@ -626,43 +690,34 @@ def check_macro_property_file_location(macro):
         manifest_checks:
             - name: check_macro_property_file_location
         ```
+        ```yaml
+        manifest_checks:
+            - name: check_macro_property_file_location
+              layout: per_macro
+        ```
 
     """
-    original_path = Path(clean_path_str(macro.original_file_path))
-
-    # Logic matches previous manual splitting:
-    # If path is `macros/utils/file.sql`, we want `_utils`.
-    # We assume the first part of the path is the root (e.g. 'macros' or 'tests').
-    subdir_parts = original_path.parent.parts[1:]
-    expected_substr = "_" + "_".join(subdir_parts) if subdir_parts else ""
-
     if macro.patch_path is None:
         fail(f"Macro `{macro.name}` is not defined in a `.yml` properties file.")
     clean_patch_path = clean_path_str(macro.patch_path)
     if not clean_patch_path:
         fail(f"Macro `{macro.name}` has an invalid patch path.")
 
-    patch_path = Path(clean_patch_path)
-    properties_yml_name = patch_path.name
-
-    if original_path.parts[0] == "tests":
+    if layout == MacroPropertiesLayout.PER_MACRO:
+        failure = find_per_resource_properties_file_failure(
+            resource_label=macro.name,
+            original_file_path=macro.original_file_path,
+            patch_path=clean_patch_path,
+        )
+    elif Path(clean_path_str(macro.original_file_path)).parts[0] == "tests":
         # Do not check generic tests (which are also macros)
-        pass
-    elif expected_substr == "":  # i.e. macro in ./macros
-        if properties_yml_name != "_macros.yml":
-            fail(
-                f"The properties file for `{macro.name}` (`{properties_yml_name}`) should be `_macros.yml`."
-            )
+        failure = None
     else:
-        if not properties_yml_name.startswith("_"):
-            fail(
-                f"The properties file for `{macro.name}` (`{properties_yml_name}`) does not start with an underscore."
-            )
-        if expected_substr not in properties_yml_name:
-            fail(
-                f"The properties file for `{macro.name}` (`{properties_yml_name}`) does not contain the expected substring (`{expected_substr}`)."
-            )
-        if not properties_yml_name.endswith("__macros.yml"):
-            fail(
-                f"The properties file for `{macro.name}` (`{properties_yml_name}`) does not end with `__macros.yml`."
-            )
+        failure = find_per_directory_properties_file_failure(
+            resource_label=macro.name,
+            original_file_path=macro.original_file_path,
+            properties_yml_name=Path(clean_patch_path).name,
+            resource_type_plural="macros",
+        )
+    if failure:
+        fail(failure)

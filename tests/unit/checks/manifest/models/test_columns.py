@@ -2,6 +2,7 @@ from enum import Enum
 from types import SimpleNamespace
 
 import pytest
+from pydantic import ValidationError
 
 from dbt_bouncer.testing import check_fails, check_passes
 
@@ -33,6 +34,7 @@ def _rel_test(
     field: str = "user_pk",
     to: str = "ref('dim_users')",
     name: str = "relationships",
+    namespace: str | None = None,
 ) -> dict:
     """Build a test node carrying `relationships` test_metadata.
 
@@ -43,9 +45,22 @@ def _rel_test(
     return {
         "test_metadata": {
             "name": name,
+            "namespace": namespace,
             "kwargs": {"column_name": column_name, "field": field, "to": to},
         },
     }
+
+
+def _rel_where_test(column_name: str, **kwargs) -> dict:
+    """Build a test node carrying dbt_utils `relationships_where` test_metadata.
+
+    Returns:
+        dict: A manifest test node dict.
+
+    """
+    return _rel_test(
+        column_name, name="relationships_where", namespace="dbt_utils", **kwargs
+    )
 
 
 class TestCheckModelColumnsHaveRelationshipTests:
@@ -297,6 +312,159 @@ class TestCheckModelColumnsHaveRelationshipTests:
             column_name_pattern="_fk$",
             model={"columns": _cols("user_fk")},
             ctx_tests=[test_node],
+        )
+
+    @pytest.mark.parametrize(
+        ("accepted_tests", "ctx_tests", "check_fn"),
+        [
+            pytest.param(
+                None,
+                [_rel_test("order_fk", namespace="my_package")],
+                check_passes,
+                id="default_counts_relationships_from_any_package",
+            ),
+            pytest.param(
+                None,
+                [_rel_where_test("order_fk")],
+                check_fails,
+                id="default_does_not_count_relationships_where",
+            ),
+            pytest.param(
+                ["relationships", "dbt_utils.relationships_where"],
+                [_rel_where_test("order_fk")],
+                check_passes,
+                id="namespaced_name_counts_relationships_where",
+            ),
+            pytest.param(
+                ["relationships_where"],
+                [_rel_where_test("order_fk")],
+                check_passes,
+                id="bare_name_counts_relationships_where",
+            ),
+            pytest.param(
+                ["other_package.relationships_where"],
+                [_rel_where_test("order_fk")],
+                check_fails,
+                id="namespaced_name_from_another_package_not_counted",
+            ),
+            pytest.param(
+                ["dbt_utils.relationships_where"],
+                [_rel_test("order_fk")],
+                check_fails,
+                id="relationships_not_counted_when_not_listed",
+            ),
+            pytest.param(
+                ["dbt_utils.relationships_where"],
+                [
+                    {
+                        "test_metadata": {
+                            "name": "relationships_where",
+                            "kwargs": {"column_name": "order_fk"},
+                        }
+                    }
+                ],
+                check_fails,
+                id="namespaced_name_needs_the_namespace",
+            ),
+            pytest.param(
+                ["dbt_utils.relationships_where"],
+                [_rel_test("order_fk", name="relationships_where", namespace="")],
+                check_fails,
+                id="namespaced_name_needs_a_non_empty_namespace",
+            ),
+            pytest.param(
+                ["relationships_where"],
+                [_rel_test("order_fk", name="relationships_where", namespace="")],
+                check_passes,
+                id="bare_name_counts_empty_namespace",
+            ),
+            # dbt 1.x records a bare `- relationships_where:` with no namespace.
+            pytest.param(
+                ["relationships", "relationships_where"],
+                [_rel_test("order_fk", name="relationships_where")],
+                check_passes,
+                id="bare_name_counts_test_without_namespace",
+            ),
+        ],
+    )
+    def test_accepted_relationship_tests(self, accepted_tests, ctx_tests, check_fn):
+        params = (
+            {}
+            if accepted_tests is None
+            else {"accepted_relationship_tests": accepted_tests}
+        )
+        check_fn(
+            "check_model_columns_have_relationship_tests",
+            column_name_pattern="_fk$",
+            model={"columns": _cols("order_fk")},
+            ctx_tests=ctx_tests,
+            **params,
+        )
+
+    @pytest.mark.parametrize(
+        ("target_column_pattern", "target_model_pattern", "kwargs", "check_fn"),
+        [
+            pytest.param(
+                "_pk$",
+                "^dim_",
+                {},
+                check_passes,
+                id="targets_match",
+            ),
+            pytest.param(
+                "_pk$",
+                None,
+                {"field": "user_id"},
+                check_fails,
+                id="target_column_does_not_match",
+            ),
+            pytest.param(
+                None,
+                "^dim_",
+                {"to": "ref('stg_users')"},
+                check_fails,
+                id="target_model_does_not_match",
+            ),
+        ],
+    )
+    def test_target_patterns_apply_to_listed_tests(
+        self, target_column_pattern, target_model_pattern, kwargs, check_fn
+    ):
+        check_fn(
+            "check_model_columns_have_relationship_tests",
+            column_name_pattern="_fk$",
+            target_column_pattern=target_column_pattern,
+            target_model_pattern=target_model_pattern,
+            accepted_relationship_tests=[
+                "relationships",
+                "dbt_utils.relationships_where",
+            ],
+            model={"columns": _cols("user_fk")},
+            ctx_tests=[_rel_where_test("user_fk", **kwargs)],
+        )
+
+    def test_accepted_relationship_tests_must_not_be_empty(self):
+        with pytest.raises(ValidationError, match="at least 1 item"):
+            check_passes(
+                "check_model_columns_have_relationship_tests",
+                column_name_pattern="_fk$",
+                accepted_relationship_tests=[],
+                model={"columns": _cols("user_fk")},
+                ctx_tests=[],
+            )
+
+    def test_failure_message_names_the_accepted_tests(self):
+        check_fails(
+            "check_model_columns_have_relationship_tests",
+            column_name_pattern="_fk$",
+            accepted_relationship_tests=["relationships", "relationships_where"],
+            model={"columns": _cols("order_fk")},
+            ctx_tests=[],
+            match=(
+                r"has columns missing required relationships tests "
+                r"\(any of \['relationships', 'relationships_where'\]\): \{"
+                r"'order_fk': 'no relationships test found'\}"
+            ),
         )
 
     def test_failure_message_reports_each_failing_column_and_reason(self):

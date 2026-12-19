@@ -97,6 +97,10 @@ include = "^models/intermediate|^models/marts"
 name = "check_macro_arguments_description_populated"
 
 [[manifest_checks]]
+name = "check_macro_arguments_type_populated"
+severity = "warn"
+
+[[manifest_checks]]
 name = "check_macro_code_does_not_contain_regexp_pattern"
 regexp_pattern = ".*[i][f][n][u][l][l].*"
 

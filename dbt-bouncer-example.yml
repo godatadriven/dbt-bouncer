@@ -125,6 +125,8 @@ manifest_checks:
 
   # Macros
   - name: check_macro_arguments_description_populated
+  - name: check_macro_arguments_type_populated
+    severity: warn # The test project's macros document their arguments without a type, and the committed artifacts are frozen
   - name: check_macro_code_does_not_contain_regexp_pattern
     regexp_pattern: .*[i][f][n][u][l][l].*
   - name: check_macro_description_populated
@@ -369,6 +371,7 @@ manifest_checks:
   - name: check_seed_names
     include: ^seeds
     seed_name_pattern: ^raw_
+  - name: check_seed_property_file_location
 
   # Semantic models
   - name: check_semantic_model_based_on_non_public_models

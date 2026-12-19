@@ -77,6 +77,13 @@ class ListOutputFormat(StrEnum):
     TEXT = auto()
 
 
+class MacroPropertiesLayout(StrEnum):
+    """Layouts for macro properties (`.yml`) files."""
+
+    PER_DIRECTORY = auto()
+    PER_MACRO = auto()
+
+
 class Materialization(StrEnum):
     """dbt materialization strategies."""
 
@@ -151,6 +158,13 @@ class ResourceType(StrEnum):
     UNIT_TEST = auto()
 
 
+class SeedPropertiesLayout(StrEnum):
+    """Layouts for seed properties (`.yml`) files."""
+
+    PER_DIRECTORY = auto()
+    PER_SEED = auto()
+
+
 class CatalogRuleCode(StrEnum):
     """Rule codes for catalog checks."""
 
@@ -206,6 +220,7 @@ class MacroRuleCode(StrEnum):
     """Rule codes for macro checks."""
 
     CHECK_MACRO_ARGUMENTS_DESCRIPTION_POPULATED = "MA001"
+    CHECK_MACRO_ARGUMENTS_TYPE_POPULATED = "MA012"
     CHECK_MACRO_CODE_DOES_NOT_CONTAIN_REGEXP_PATTERN = "MA002"
     CHECK_MACRO_DESCRIPTION_POPULATED = "MA003"
     CHECK_MACRO_HAS_META_KEYS = "MA004"
@@ -307,6 +322,7 @@ class SeedRuleCode(StrEnum):
     CHECK_SEED_HAS_UNIT_TESTS = "SE005"
     CHECK_SEED_META_MATCHES_SCHEMA = "SE007"
     CHECK_SEED_NAMES = "SE006"
+    CHECK_SEED_PROPERTY_FILE_LOCATION = "SE008"
 
 
 class SemanticModelRuleCode(StrEnum):

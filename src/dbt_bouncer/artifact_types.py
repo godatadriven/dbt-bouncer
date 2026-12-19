@@ -66,6 +66,7 @@ class MacroArgument(Protocol):
 
     description: str
     name: str
+    type: str | None
 
 
 class ManifestMetadata(Protocol):
@@ -200,6 +201,8 @@ class SeedNode(Protocol):
     description: str
     meta: dict[str, Any]
     name: str
+    original_file_path: str
+    patch_path: str | None
     unique_id: str
 
 

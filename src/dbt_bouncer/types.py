@@ -185,3 +185,59 @@ def validate_json_schema(value: dict[str, Any]) -> dict[str, Any]:
 # A check parameter holding a JSON Schema. Validated when the config is loaded,
 # like ``RegexPattern``.
 JsonSchema: TypeAlias = Annotated[dict[str, Any], AfterValidator(validate_json_schema)]
+
+
+def validate_relative_directory(value: str, *, placeholder: str | None = None) -> str:
+    r"""Reject a directory that is not a plain relative path.
+
+    The value is one or more directory names separated by ``/``, as in
+    ``staging`` or ``sources/raw``, so that it compares part by part with the
+    paths dbt records. It must not be empty, start or end with ``/``, or
+    contain ``\``, an empty part (``//``), whitespace around a directory's
+    name, a non-printable character, ``.`` or ``..``, or a ``{`` or ``}``
+    outside ``placeholder``.
+
+    Args:
+        value: The directory to validate.
+        placeholder: A placeholder (e.g. ``{source_name}``) the check replaces
+            with a name, allowed anywhere in a directory's name.
+
+    Returns:
+        str: The unchanged directory.
+
+    Raises:
+        ValueError: If the directory is not a plain relative path. Pydantic
+            reports it as a validation error, so the run stops at config load.
+
+    """
+    # The placeholder stands for a name, so the rules apply as if it were one.
+    resolved = value.replace(placeholder, "name") if placeholder else value
+    if not value:
+        raise ValueError(f"Invalid directory {value!r}: it must not be empty.")
+    if "\\" in resolved:
+        raise ValueError(
+            f"Invalid directory {value!r}: separate directories with `/`, not `\\`."
+        )
+    if resolved.startswith("/"):
+        raise ValueError(
+            f"Invalid directory {value!r}: it must be relative to the model path, so it cannot start with `/`."
+        )
+    if "{" in resolved or "}" in resolved:
+        allowed = f" other than `{placeholder}`" if placeholder else ""
+        raise ValueError(
+            f"Invalid directory {value!r}: it cannot contain `{{` or `}}`{allowed}."
+        )
+    parts = resolved.split("/")
+    if any(part != part.strip() for part in parts):
+        raise ValueError(
+            f"Invalid directory {value!r}: a directory name cannot start or end with whitespace."
+        )
+    if not all(part.isprintable() for part in parts):
+        raise ValueError(
+            f"Invalid directory {value!r}: it cannot contain non-printable characters (e.g. a newline, a tab or a zero-width space)."
+        )
+    if any(part in {"", ".", ".."} for part in parts):
+        raise ValueError(
+            f"Invalid directory {value!r}: it must be one or more directory names separated by `/`, with no empty part, `.` or `..`."
+        )
+    return value

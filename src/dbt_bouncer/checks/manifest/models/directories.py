@@ -19,7 +19,7 @@ def check_model_directories(
         A well-structured dbt project organises models into predictable directories (e.g. `staging`, `intermediate`, `marts`). Enforcing permitted sub-directories prevents ad-hoc folders from proliferating, making the project layout consistent and navigable for all contributors.
 
     Parameters:
-        include (str): Regex pattern matched against the start of each model's file path. Models outside this directory are skipped entirely, and the directory immediately after the matched prefix is what gets validated against `permitted_sub_directories`. For this check, `include` replaces the standard path-filter behaviour documented under `Other Parameters` for other checks: it is required and a single pattern, not an optional list.
+        include (str): Regex pattern matched against the start of each model's file path. Models whose path does not match are skipped entirely, and the directory immediately after the matched prefix is what gets validated against `permitted_sub_directories`. If the match ends part-way through a directory name (e.g. `^models/sta`), that whole directory is the one validated. As the pattern is a prefix, `^models/staging` also matches `models/staging_v2/...`, whose `staging_v2` directory is then validated; end the pattern with `/` or `(?=/)` to match only `models/staging` itself. For this check, `include` replaces the standard path-filter behaviour documented under `Other Parameters` for other checks: it is required and a single pattern, not an optional list.
         permitted_sub_directories (list[str]): List of permitted sub-directories.
 
     Receives:
@@ -58,7 +58,13 @@ def check_model_directories(
     matched_path = compiled_include.match(clean_path)
     if matched_path is None:
         fail("matched_path is None")
-    path_after_match = clean_path[matched_path.end() + 1 :]
+    match_end = matched_path.end()
+    if match_end < len(clean_path) and clean_path[match_end] != "/":
+        # The match does not end right before a "/" (e.g. `^models/sta` for
+        # `models/staging/...`, or an empty pattern), so check the component it
+        # ends in.
+        match_end = clean_path.rfind("/", 0, match_end) + 1
+    path_after_match = clean_path[match_end:].lstrip("/")
     parts_after_match = Path(path_after_match).parts
     if not parts_after_match:
         # The pattern consumed the whole path (e.g. `^models/.*`), so there is
