@@ -360,6 +360,24 @@ class TestNeutralizeJinjaProperties:
         assert isinstance(result, str)
         assert neutralize_jinja(result) == result
 
+    @pytest.mark.parametrize(
+        ("code", "expected"),
+        [
+            pytest.param("select 1\n", "select 1\n", id="one_trailing_newline"),
+            pytest.param("select 1\n\n", "select 1\n\n", id="two_trailing_newlines"),
+            pytest.param("\n\n", "\n\n", id="only_newlines"),
+            pytest.param("\r\r", "\n\n", id="carriage_returns"),
+            pytest.param("select 1\r\n", "select 1\n", id="crlf"),
+            pytest.param(
+                "{{ ref('a') }}\n", "_dbt_bouncer_jinja_1\n", id="after_jinja"
+            ),
+        ],
+    )
+    def test_trailing_newlines_are_kept(self, code: str, expected: str):
+        """The lexer's default would drop one trailing newline on every pass."""
+        assert neutralize_jinja(code) == expected
+        assert neutralize_jinja(expected) == expected
+
     @settings(max_examples=50)
     @given(sql=_templated_sql_strategy())
     def test_templated_sql_neutralizes_delimiters_and_parses(self, sql: str):

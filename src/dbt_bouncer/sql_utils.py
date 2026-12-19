@@ -45,7 +45,10 @@ def _get_jinja_lexer_environment() -> Environment:
     # for its lexer (``.lex``), so it has no functional effect here. It is kept
     # as a defensive default to satisfy bandit's B701 (jinja2_autoescape_false),
     # matching ``check_macros`` which builds its environment the same way.
-    return Environment(autoescape=True)
+    # ``keep_trailing_newline``: by default the lexer drops one trailing newline,
+    # so each pass of :func:`neutralize_jinja` would remove one more and it would
+    # not be idempotent (``"select 1\n"`` -> ``"select 1"``).
+    return Environment(autoescape=True, keep_trailing_newline=True)
 
 
 @lru_cache(maxsize=2048)
