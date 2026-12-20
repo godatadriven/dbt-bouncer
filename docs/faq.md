@@ -229,11 +229,10 @@ A monorepo may consist of one directory with a dbt project and other directories
     └── package.json
 ```
 
-To ease configuration you can use `exclude` or `include` at the global level (see [Config File](./configuration.md) for more details). For the above example `dbt-bouncer.yml` could be configured as:
+Point `dbt_artifacts_dir` at the dbt project's `target` directory. The paths that `exclude` and `include` match (at the check or the global level, see [Config File](./configuration.md)) are relative to the dbt project, as dbt records them (`models/...`), so they need no `dbt-project/` prefix. For the above example `dbt-bouncer.yml` could be configured as:
 
 ```yaml
 dbt_artifacts_dir: dbt-project/target
-include: ^dbt-project
 
 manifest_checks:
     - name: check_exposure_based_on_non_public_models

@@ -383,7 +383,6 @@ manifest_checks:
       - maturity
       - owner
   - name: check_snapshot_has_tags
-    exclude: snapshots/snapshot_orders.sql
     tags:
       - payment
   - name: check_snapshot_has_unique_key
@@ -399,7 +398,7 @@ manifest_checks:
         - maturity
         - owner
   - name: check_snapshot_names
-    include: snapshots/snapshot_orders.sql
+    include: ^snapshots/
     snapshot_name_pattern: ^snapshot_
   - name: check_snapshot_strategy
 

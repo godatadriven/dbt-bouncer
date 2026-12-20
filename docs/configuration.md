@@ -155,11 +155,13 @@ manifest_checks:
 
 An empty list (`[]`) is treated the same as omitting the argument: no filtering is applied.
 
+Patterns are matched from the start of the path (Python's `re.match`), so `stg_orders` or `\.py$` matches only a path that begins with it: write `.*stg_orders` or `.*\.py$` to match anywhere. `dbt-bouncer run` logs a warning for an `include` pattern that matches no path of the resources its check runs on, and for an `exclude` pattern that matches no path but would if unanchored. A global pattern is reported once. Run results and catalog entries are left out, since they cover only what dbt last ran or built. The warnings do not change the exit code.
+
 Example per resource type:
 
 - `Exposures`: The original file path to the properties file where the source is defined, e.g. `^models/marts/finance` will match exposures defined in `./models/marts/finance/_exposures.yml`.
 - `Macros`: The original file path to the macro file, e.g. `^macros/system` will match files like `./macros/system/generate_schema_name.sql`.
-- `Models`: The original file path to the model file, e.g. `^marts` will match files like `./models/marts/customers.sql`.
+- `Models`: The original file path to the model file, e.g. `^models/marts` will match files like `./models/marts/customers.sql`.
 - `Run results`: The original file path to the file associated with the resource, e.g. `^seeds/finance` will match seeds in `./seeds/finance`, `^models/staging` will match models and tests in `./models/staging`.
 - `Seeds`: The original file path to the properties file where the seed is defined, e.g. `^seeds` will match seeds defined in `./seeds/_seeds.yml`.
 - `Semantic models`: The original file path to the properties file where the semantic model is defined, e.g. `^models/marts/finance` will match semantic models defined in `./models/marts/finance/_finance__semantic_models.yml`.

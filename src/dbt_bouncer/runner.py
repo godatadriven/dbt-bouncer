@@ -2,6 +2,7 @@
 
 import logging
 import operator
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
 
@@ -13,6 +14,7 @@ from dbt_bouncer.utils import clean_path_str, compile_pattern
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection
 
+    from dbt_bouncer.configuration_file.parser import DbtBouncerConfBase
     from dbt_bouncer.context import BouncerContext
 
 
@@ -67,10 +69,20 @@ def _compile_path_matchers(
         tuple[Callable[[str], Any], ...]: Bound regex matchers (empty when no filter).
 
     """
+    return tuple(compile_pattern(p).match for p in _path_patterns(pattern))
+
+
+def _path_patterns(pattern: str | list[str] | None) -> tuple[str, ...]:
+    """Return an include/exclude setting as a tuple of stripped patterns.
+
+    Returns:
+        tuple[str, ...]: The patterns (empty when there is no filter).
+
+    """
     if pattern is None:
         return ()
     patterns = (pattern,) if isinstance(pattern, str) else pattern
-    return tuple(compile_pattern(p.strip()).match for p in patterns)
+    return tuple(p.strip() for p in patterns)
 
 
 def _extract_skip_checks(meta: dict[str, Any]) -> frozenset[str]:
@@ -595,13 +607,168 @@ def _iterating_check_entries(
     return entries
 
 
-def _assemble_checks_to_run(ctx: "BouncerContext") -> list[CheckToRun]:
+# Resource types whose paths come from `manifest.json`, which lists the whole
+# project. Run results and catalog entries cover only what dbt last ran or
+# built, so a pattern can rightly match none of them.
+_MANIFEST_PATH_TYPES = frozenset(
+    {
+        "exposure",
+        "macro",
+        "model",
+        "seed",
+        "semantic_model",
+        "snapshot",
+        "source",
+        "test",
+        "unit_test",
+    }
+)
+
+_LEADING_INLINE_FLAGS = re.compile(r"(?:\(\?[aiLmsux]+\))+")
+
+
+def _anchoring_hint(pattern: str, paths: list[str]) -> str:
+    """Suggest an unanchored form of a pattern, if one would match a path.
+
+    The suggestion keeps leading inline flags (`(?i)`, `(?i)(?s)`) in front, where Python
+    requires them, and groups the rest so an alternation stays whole.
+
+    Returns:
+        str: A sentence naming the suggested pattern, or "" when none matches.
+
+    """
+    flags_found = _LEADING_INLINE_FLAGS.match(pattern)
+    flags = flags_found.group(0) if flags_found else ""
+    body = pattern[len(flags) :]
+    suggestion = f"{flags}.*(?:{body})" if "|" in body else f"{flags}.*{body}"
+    try:
+        suggested = re.compile(suggestion)
+    except re.error:
+        return ""
+    if not any(suggested.match(path) for path in paths):
+        return ""
+    return (
+        f" Patterns are matched from the start of the path: `{suggestion}` would match."
+    )
+
+
+def _warn_about_unmatched_path_patterns(
+    checks: list[Any],
+    matcher: "_CheckMatcher",
+    bouncer_config: "DbtBouncerConfBase",
+) -> None:
+    r"""Warn about `include` and `exclude` patterns that match no resource path.
+
+    Patterns are applied with `re.match`, from the start of the path, so a
+    pattern written to find a file anywhere (`stg_orders`, `\.py$`) silently
+    matches nothing: an `include` then turns its check off and an `exclude`
+    keeps nothing out. An `include` is reported when it matches no path of the
+    check's resource type; an `exclude` only when it would have matched
+    unanchored, since an anchored one that matches nothing does no harm. A
+    pattern set at the top of the config is reported once, as the global one.
+    Only resource types listed in `manifest.json` are considered. The warnings
+    leave the exit code alone.
+
+    Args:
+        checks: The configured checks, with global settings already applied.
+        matcher: The matcher holding each resource type's paths.
+        bouncer_config: The parsed config, whose global `include` and
+            `exclude` a check may have inherited.
+
+    """
+    paths_by_type: dict[str, list[str]] = {}
+    matched: dict[tuple[str, str], bool] = {}
+    # (setting, pattern, set globally) -> resource type -> check run ids
+    unmatched: dict[tuple[str, str, bool], dict[str, list[str]]] = {}
+    for check in checks:
+        iterate_value = _iterate_value_for(check.__class__)
+        if iterate_value not in _MANIFEST_PATH_TYPES:
+            continue
+        for setting in ("include", "exclude"):
+            check_setting = getattr(check, setting)
+            patterns = _path_patterns(check_setting)
+            if not patterns:
+                continue
+            if iterate_value not in paths_by_type:
+                paths_by_type[iterate_value] = [
+                    facts.cleaned_path for facts in matcher.resources_for(iterate_value)
+                ]
+            paths = paths_by_type[iterate_value]
+            if not paths:
+                continue
+            # `_apply_global_check_defaults` assigns the global setting itself to a
+            # check that has none of its own, so identity tells it from an equal one.
+            # A YAML alias of the global value, or a one-character pattern (which
+            # CPython caches), is the same object too, and is reported as global.
+            is_global = check_setting is getattr(bouncer_config, setting, None)
+            for pattern in dict.fromkeys(patterns):
+                key = (iterate_value, pattern)
+                if key not in matched:
+                    match = compile_pattern(pattern).match
+                    matched[key] = any(match(path) for path in paths)
+                if not matched[key]:
+                    unmatched.setdefault((setting, pattern, is_global), {}).setdefault(
+                        iterate_value, []
+                    ).append(f"{check.name}:{check.index}")
+    for (setting, pattern, is_global), check_ids_by_type in unmatched.items():
+        hint_by_type = {
+            kind: _anchoring_hint(pattern, paths_by_type[kind])
+            for kind in check_ids_by_type
+        }
+        if setting == "exclude":
+            check_ids_by_type = {
+                kind: check_ids
+                for kind, check_ids in check_ids_by_type.items()
+                if hint_by_type[kind]
+            }
+        if not check_ids_by_type:
+            continue
+        if is_global:
+            kinds = sorted(check_ids_by_type)
+            kinds_text = (
+                kinds[0]
+                if len(kinds) == 1
+                else f"{', '.join(kinds[:-1])} or {kinds[-1]}"
+            )
+            number_of_checks = sum(len(ids) for ids in check_ids_by_type.values())
+            checks_text = (
+                "the 1 check of that kind runs"
+                if number_of_checks == 1
+                else f"the {number_of_checks} checks of those kinds run"
+            )
+            consequence = (
+                f", so {checks_text} on nothing" if setting == "include" else ""
+            )
+            hint = next(
+                (hint_by_type[kind] for kind in kinds if hint_by_type[kind]), ""
+            )
+            logging.warning(
+                f"The global `{setting}` pattern `{pattern}` matches no {kinds_text}"
+                f" path{consequence}.{hint}"
+            )
+            continue
+        for kind, check_ids in check_ids_by_type.items():
+            logging.warning(
+                f"The `{setting}` pattern `{pattern}` matches no {kind} path"
+                f" (used by {', '.join(check_ids)}).{hint_by_type[kind]}"
+            )
+
+
+def _assemble_checks_to_run(
+    ctx: "BouncerContext", *, warn_unmatched_patterns: bool = False
+) -> list[CheckToRun]:
     """Match checks to resources and build the run list.
 
     Iterates checks in config ``index`` order, so results (and every output
     format) keep the order of the config file. Per-resource facts, compiled
     path patterns, selectors, and ``skip_checks`` lookups are memoised by
     ``_CheckMatcher`` per resource type and reused across checks.
+
+    Args:
+        ctx: The execution context.
+        warn_unmatched_patterns: Log a warning for each `include` or `exclude`
+            pattern that matches no resource path. Set by the main run only, so
+            a baseline or `--state` comparison does not repeat the warnings.
 
     Returns:
         list[CheckToRun]: The assembled checks, ready for execution.
@@ -635,6 +802,11 @@ def _assemble_checks_to_run(ctx: "BouncerContext") -> list[CheckToRun]:
                     "unique_id": None,
                 },
             )
+
+    if warn_unmatched_patterns:
+        _warn_about_unmatched_path_patterns(
+            list_of_check_configs, matcher, ctx.bouncer_config
+        )
 
     return checks_to_run
 
@@ -694,7 +866,7 @@ def runner(
         tuple[int, list[Any]]: A tuple containing the exit code and a list of failed checks.
 
     """
-    checks_to_run = _assemble_checks_to_run(ctx)
+    checks_to_run = _assemble_checks_to_run(ctx, warn_unmatched_patterns=True)
 
     # A config that matches no resources is almost always a mistake. Exit
     # non-zero so the mistake is not hidden by a green "all checks passed"

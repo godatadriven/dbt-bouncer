@@ -20,6 +20,7 @@ The DAG they rely on (models only, all in `dbt_bouncer_test_project`):
 """
 
 import json
+import logging
 from pathlib import Path
 
 import pytest
@@ -35,7 +36,7 @@ from dbt_bouncer.cli.run.utils import (
 from dbt_bouncer.enums import ConfigFileSource, ExitCode
 from dbt_bouncer.exceptions import DbtBouncerConfigError
 from dbt_bouncer.main import app
-from dbt_bouncer.runner import _assemble_checks_to_run
+from dbt_bouncer.runner import _assemble_checks_to_run, collect_failures, runner
 
 _DBT_112_TARGET = Path("tests/fixtures/dbt_112/target").resolve()
 _MODEL_PREFIX = "model.dbt_bouncer_test_project."
@@ -833,3 +834,238 @@ class TestWindowsPathNormalisation:
         )
 
         assert targeted == {stg_id}
+
+
+def _assembly_warnings(caplog, tmp_path, checks, **global_settings) -> str:
+    """Assemble checks as `dbt-bouncer run` does and return the warnings logged.
+
+    Returns:
+        str: The captured log text.
+
+    """
+    config_file = _write_config(tmp_path, checks, **global_settings)
+    bouncer_config, categories, config_path = _prepare_bouncer_config(
+        config_file, ConfigFileSource.COMMANDLINE, _parse_only(""), set(), None
+    )
+    ctx = _context_from_config(bouncer_config, categories, config_path)
+    with caplog.at_level(logging.WARNING):
+        _assemble_checks_to_run(ctx, warn_unmatched_patterns=True)
+    return caplog.text
+
+
+class TestUnmatchedPathPatternWarning:
+    """A pattern that matches no path is reported, since it silently does nothing."""
+
+    @pytest.mark.parametrize(
+        ("settings", "warning"),
+        [
+            pytest.param(
+                {"include": "stg_orders"},
+                "The `include` pattern `stg_orders` matches no model path"
+                " (used by check_model_names:0). Patterns are matched from the start"
+                " of the path: `.*stg_orders` would match.",
+                id="include_unanchored",
+            ),
+            pytest.param(
+                {"include": "^models/staging", "exclude": r"stg_orders\.sql$"},
+                r"The `exclude` pattern `stg_orders\.sql$` matches no model path"
+                r" (used by check_model_names:0). Patterns are matched from the start"
+                r" of the path: `.*stg_orders\.sql$` would match.",
+                id="exclude_unanchored",
+            ),
+            pytest.param(
+                {"include": ["^models/staging", "^models/no_such_folder"]},
+                "The `include` pattern `^models/no_such_folder` matches no model path"
+                " (used by check_model_names:0).\n",
+                id="one_pattern_of_a_list_anchored_without_hint",
+            ),
+            pytest.param(
+                {"include": "stg_orders|py_order"},
+                "`.*(?:stg_orders|py_order)` would match.",
+                id="alternation_grouped",
+            ),
+            pytest.param(
+                {"include": "(?i)STG_ORDERS"},
+                "`(?i).*STG_ORDERS` would match.",
+                id="inline_flags_kept_in_front",
+            ),
+            pytest.param(
+                {"include": "(?i)(?s)STG_ORDERS"},
+                "`(?i)(?s).*STG_ORDERS` would match.",
+                id="several_flag_groups_kept_in_front",
+            ),
+            pytest.param(
+                {"include": "(?x)stg_orders|py_order # comment"},
+                "The `include` pattern `(?x)stg_orders|py_order # comment` matches no"
+                " model path (used by check_model_names:0).\n",
+                id="no_hint_when_the_suggestion_does_not_compile",
+            ),
+        ],
+    )
+    def test_an_unmatched_pattern_is_reported(
+        self, caplog, settings, tmp_path, warning
+    ):
+        assert warning in _assembly_warnings(caplog, tmp_path, [{**_CHECK, **settings}])
+
+    @pytest.mark.parametrize(
+        "settings",
+        [
+            pytest.param({}, id="no_patterns"),
+            pytest.param(
+                {"include": "^models/staging", "exclude": r".*stg_orders\.sql"},
+                id="patterns_that_match",
+            ),
+            pytest.param(
+                {"exclude": "^models/no_such_folder"},
+                id="anchored_exclude_matching_nothing_is_harmless",
+            ),
+        ],
+    )
+    def test_harmless_patterns_are_not_reported(self, caplog, settings, tmp_path):
+        assert "matches no" not in _assembly_warnings(
+            caplog, tmp_path, [{**_CHECK, **settings}]
+        )
+
+    def test_other_resource_types_are_checked(self, caplog, tmp_path):
+        check = {"name": "check_macro_description_populated", "include": "^macros/nope"}
+        assert (
+            "matches no macro path (used by check_macro_description_populated:1)"
+            in (_assembly_warnings(caplog, tmp_path, [_CHECK, check]))
+        )
+
+    def test_a_pattern_shared_by_checks_is_reported_once(self, caplog, tmp_path):
+        checks = [
+            {**_CHECK, "include": ["stg_orders", "stg_orders"]},
+            {"name": "check_model_description_populated", "include": "stg_orders"},
+        ]
+        text = _assembly_warnings(caplog, tmp_path, checks)
+        assert text.count("The `include` pattern `stg_orders`") == 1
+        assert (
+            "(used by check_model_names:0, check_model_description_populated:1)" in text
+        )
+
+    def test_a_hint_is_given_only_for_the_type_it_would_match(self, caplog, tmp_path):
+        """An unanchored pattern's hint is judged on each resource type's own paths."""
+        checks = [
+            {**_CHECK, "include": "orders"},
+            {"name": "check_macro_description_populated", "include": "orders"},
+        ]
+        text = _assembly_warnings(caplog, tmp_path, checks)
+        assert (
+            "matches no model path (used by check_model_names:0). Patterns are matched"
+            " from the start of the path: `.*orders` would match." in text
+        )
+        assert (
+            "matches no macro path (used by check_macro_description_populated:1).\n"
+            in text
+        )
+
+    def test_an_exclude_is_reported_only_where_it_would_match(self, caplog, tmp_path):
+        """An unanchored exclude is harmless for a type none of whose paths contain it."""
+        checks = [
+            {**_CHECK, "exclude": "cents_to_dollars"},
+            {
+                "name": "check_macro_description_populated",
+                "exclude": "cents_to_dollars",
+            },
+        ]
+        text = _assembly_warnings(caplog, tmp_path, checks)
+        assert "matches no macro path" in text
+        assert "matches no model path" not in text
+
+    def test_a_global_include_is_reported_once_as_global(self, caplog, tmp_path):
+        checks = [
+            _CHECK,
+            {"name": "check_macro_description_populated"},
+            {"name": "check_macro_name_matches_file_name"},
+            {"name": "check_seed_description_populated"},
+        ]
+        text = _assembly_warnings(caplog, tmp_path, checks, include="^models/")
+        assert (
+            "The global `include` pattern `^models/` matches no macro or seed path,"
+            " so the 3 checks of those kinds run on nothing.\n" in text
+        )
+        assert text.count("matches no") == 1
+
+    def test_a_global_include_leaving_one_check_idle_says_so(self, caplog, tmp_path):
+        checks = [_CHECK, {"name": "check_macro_description_populated"}]
+        text = _assembly_warnings(caplog, tmp_path, checks, include="^models/")
+        assert (
+            "The global `include` pattern `^models/` matches no macro path,"
+            " so the 1 check of that kind runs on nothing.\n" in text
+        )
+
+    def test_a_global_exclude_is_reported_where_it_would_match(self, caplog, tmp_path):
+        checks = [_CHECK, {"name": "check_macro_description_populated"}]
+        text = _assembly_warnings(caplog, tmp_path, checks, exclude="staging")
+        assert (
+            "The global `exclude` pattern `staging` matches no model path. Patterns are"
+            " matched from the start of the path: `.*staging` would match." in text
+        )
+        assert text.count("matches no") == 1
+
+    def test_a_check_repeating_the_global_pattern_is_reported_as_its_own(
+        self, caplog, tmp_path
+    ):
+        checks = [
+            _CHECK,
+            {"name": "check_macro_description_populated", "include": "^models/"},
+        ]
+        text = _assembly_warnings(caplog, tmp_path, checks, include="^models/")
+        assert (
+            "The `include` pattern `^models/` matches no macro path"
+            " (used by check_macro_description_populated:1)." in text
+        )
+        assert "global" not in text
+
+    def test_a_resource_type_with_no_resources_is_skipped(self, caplog, tmp_path):
+        check = {
+            "name": "check_semantic_model_based_on_non_public_models",
+            "include": "x",
+        }
+        config_file = _write_config(tmp_path, [_CHECK, check])
+        bouncer_config, categories, config_path = _prepare_bouncer_config(
+            config_file, ConfigFileSource.COMMANDLINE, _parse_only(""), set(), None
+        )
+        ctx = _context_from_config(bouncer_config, categories, config_path)
+        ctx = ctx.model_copy(update={"semantic_models": []})
+        with caplog.at_level(logging.WARNING):
+            _assemble_checks_to_run(ctx, warn_unmatched_patterns=True)
+        assert "matches no" not in caplog.text
+
+    def test_run_results_are_left_out(self, caplog, tmp_path):
+        """Run results cover only what dbt last ran, so a pattern may match none."""
+        config_file = _write_config(
+            tmp_path,
+            [],
+            run_results_checks=[
+                {
+                    "name": "check_run_results_max_execution_time",
+                    "max_execution_time_seconds": 1000,
+                    "include": "nothing_matches",
+                }
+            ],
+        )
+        bouncer_config, categories, config_path = _prepare_bouncer_config(
+            config_file, ConfigFileSource.COMMANDLINE, _parse_only(""), set(), None
+        )
+        ctx = _context_from_config(bouncer_config, categories, config_path)
+        assert ctx.run_results, "the fixture has run results to match against"
+        with caplog.at_level(logging.WARNING):
+            _assemble_checks_to_run(ctx, warn_unmatched_patterns=True)
+        assert "matches no" not in caplog.text
+
+    def test_only_the_run_itself_warns(self, caplog, tmp_path):
+        """A baseline or `--state` comparison (`collect_failures`) does not repeat it."""
+        config_file = _write_config(tmp_path, [{**_CHECK, "include": "stg_orders"}])
+        bouncer_config, categories, config_path = _prepare_bouncer_config(
+            config_file, ConfigFileSource.COMMANDLINE, _parse_only(""), set(), None
+        )
+        ctx = _context_from_config(bouncer_config, categories, config_path)
+        with caplog.at_level(logging.WARNING):
+            collect_failures(ctx)
+        assert "matches no" not in caplog.text
+        ctx = _context_from_config(bouncer_config, categories, config_path)
+        with caplog.at_level(logging.WARNING):
+            runner(ctx)
+        assert "matches no model path" in caplog.text
