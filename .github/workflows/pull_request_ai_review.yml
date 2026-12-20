@@ -85,15 +85,23 @@ jobs:
 
           ## Review Criteria
           Check for these issues and report them in the Review Findings section:
-          1. **Python Quality**: Type hints on function signatures, clean imports, no dead code, proper use of Pydantic models and `Field()`.
-          2. **Check Structure**: Proper use of `@check` decorator or `BaseCheck` subclass, correct `iterate_over_value` annotations, `fail()` or `DbtBouncerFailedCheckError` usage.
-          3. **Test Coverage**: Parametrised tests with happy + unhappy paths, proper fixture usage, edge cases covered.
-          4. **Security**: No hardcoded secrets, safe deserialization (no `yaml.unsafe_load`, no `pickle`), no command injection.
-          5. **Style**: ruff/ruff-format compliance, snake_case naming, alphabetical ordering of lists and config sections. Ruff runs with `preview = true`: `# ruff: ignore[rule-name]` and `# ruff: file-ignore[rule-name]` are the correct suppression comments here, and ruff enforces them (RUF105 flags `# noqa`). Do not suggest replacing them with `# noqa`.
-          6. **Breaking Changes**: Config schema changes, removed/renamed checks, changed function signatures.
-          7. **Documentation**: Docstrings on public functions with Parameters/Returns sections, updated AGENTS.md if architecture changed.
-          8. **Cross-file version consistency**: When a PR bumps a version-pinned tool (e.g. `bencherdev/bencher` in workflow files), grep the entire repo for the OLD version string to find other references (Dockerfiles, env vars, docs). Flag any stale occurrences as 🔴 **Issue**.
-          9. **Skill version bumps**: If the PR changes any file under `skills/` (for example a `SKILL.md` or a `references/` file), confirm that the `version` field in `.claude-plugin/plugin.json` is bumped in the same PR. If it is not, flag as 🔴 **Issue**.
+          1. **Correctness**: This is the most important criterion. For each changed function, look for inputs that give a wrong result: a check that passes when it must fail, or fails when it must pass. Do not rely on the tests or on 100% coverage, because coverage does not show that an input is missing. Trace these inputs through the code where they apply:
+             - **dbt tests**: disabled (`enabled: false`, which dbt 2.0 keeps in `manifest.json`), filtered (`where` config or `row_condition` argument), `severity: warn`, with and without a namespace, and on several columns.
+             - **Multiple matches**: more than one test, column or node matches. Code that stops at the first match can miss a later one that gives a different result.
+             - **Names**: quoted identifiers, different letter case, package-qualified and versioned `ref()` calls.
+             - **SQL and Jinja text**: comments, line breaks, and replacements that join two tokens. Check the regex fallback as well as the sqlglot path.
+             - **Missing values**: `None`, empty lists and dicts, and fields that differ between dbt 1.x and 2.0 artifacts.
+             - **Similar code**: the same bug in another function that uses the same pattern, or a helper that handles a case this code does not.
+             For each bug, give a concrete input, the actual result and the expected result. Report a bug only if you traced it through the code. In the same way, do not dismiss an input because it "cannot occur" or is "documented" unless you can cite the code or fixture that proves it. If the bug was there before this PR, report it as 🟡 and say so.
+          2. **Python Quality**: Type hints on function signatures, clean imports, no dead code, proper use of Pydantic models and `Field()`.
+          3. **Check Structure**: Proper use of `@check` decorator or `BaseCheck` subclass, correct `iterate_over_value` annotations, `fail()` or `DbtBouncerFailedCheckError` usage.
+          4. **Test Coverage**: Parametrised tests with happy + unhappy paths, proper fixture usage, edge cases covered.
+          5. **Security**: No hardcoded secrets, safe deserialization (no `yaml.unsafe_load`, no `pickle`), no command injection.
+          6. **Style**: ruff/ruff-format compliance, snake_case naming, alphabetical ordering of lists and config sections. Ruff runs with `preview = true`: `# ruff: ignore[rule-name]` and `# ruff: file-ignore[rule-name]` are the correct suppression comments here, and ruff enforces them (RUF105 flags `# noqa`). Do not suggest replacing them with `# noqa`.
+          7. **Breaking Changes**: Config schema changes, removed/renamed checks, changed function signatures.
+          8. **Documentation**: Docstrings on public functions with Parameters/Returns sections, updated AGENTS.md if architecture changed.
+          9. **Cross-file version consistency**: When a PR bumps a version-pinned tool (e.g. `bencherdev/bencher` in workflow files), grep the entire repo for the OLD version string to find other references (Dockerfiles, env vars, docs). Flag any stale occurrences as 🔴 **Issue**.
+          10. **Skill version bumps**: If the PR changes any file under `skills/` (for example a `SKILL.md` or a `references/` file), confirm that the `version` field in `.claude-plugin/plugin.json` is bumped in the same PR. If it is not, flag as 🔴 **Issue**.
 
           ## Severity Levels
           Use these severity levels for review findings:
@@ -139,7 +147,7 @@ jobs:
           - 🔴 **Issue:** file:line — description
           - 🟡 **Suggestion:** file:line — description
           - ✅ No issues with [category]
-          (If no issues at all, write "✅ No issues found. Reviewed for Python quality, check structure, tests, security, style, breaking changes, and documentation.")
+          (If no issues at all, write "✅ No issues found. Reviewed for correctness, Python quality, check structure, tests, security, style, breaking changes, and documentation.")
           ---
           *Generated by [Claude Code](https://github.com/anthropics/claude-code-action)*
           REVIEW_PROMPT_BODY
@@ -165,7 +173,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           claude_args: >-
-            --model claude-opus-4-6
+            --model claude-opus-5-5
             --setting-sources user
             --allowedTools 'Bash(git diff*),Bash(git log*),Bash(git show*),Read,Glob,Grep,Write'
           prompt: ${{ env.REVIEW_PROMPT }}
@@ -190,7 +198,7 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           claude_args: >-
-            --model claude-opus-4-6
+            --model claude-opus-5-5
             --setting-sources user
             --allowedTools 'Bash(git diff*),Bash(git log*),Bash(git show*),Read,Glob,Grep,Write'
           prompt: ${{ env.REVIEW_PROMPT }}
