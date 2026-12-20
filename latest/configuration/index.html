@@ -1139,11 +1139,12 @@ them on the command line, or with the <code>DBT_BOUNCER_*</code> variables descr
 </span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">    </span><span class="nt">model_name_pattern</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">^(stg|int)_</span>
 </span></code></pre></div>
 <p>An empty list (<code>[]</code>) is treated the same as omitting the argument: no filtering is applied.</p>
+<p>Patterns are matched from the start of the path (Python's <code>re.match</code>), so <code>stg_orders</code> or <code>\.py$</code> matches only a path that begins with it: write <code>.*stg_orders</code> or <code>.*\.py$</code> to match anywhere. <code>dbt-bouncer run</code> logs a warning for an <code>include</code> pattern that matches no path of the resources its check runs on, and for an <code>exclude</code> pattern that matches no path but would if unanchored. A global pattern is reported once. Run results and catalog entries are left out, since they cover only what dbt last ran or built. The warnings do not change the exit code.</p>
 <p>Example per resource type:</p>
 <ul>
 <li><code>Exposures</code>: The original file path to the properties file where the source is defined, e.g. <code>^models/marts/finance</code> will match exposures defined in <code>./models/marts/finance/_exposures.yml</code>.</li>
 <li><code>Macros</code>: The original file path to the macro file, e.g. <code>^macros/system</code> will match files like <code>./macros/system/generate_schema_name.sql</code>.</li>
-<li><code>Models</code>: The original file path to the model file, e.g. <code>^marts</code> will match files like <code>./models/marts/customers.sql</code>.</li>
+<li><code>Models</code>: The original file path to the model file, e.g. <code>^models/marts</code> will match files like <code>./models/marts/customers.sql</code>.</li>
 <li><code>Run results</code>: The original file path to the file associated with the resource, e.g. <code>^seeds/finance</code> will match seeds in <code>./seeds/finance</code>, <code>^models/staging</code> will match models and tests in <code>./models/staging</code>.</li>
 <li><code>Seeds</code>: The original file path to the properties file where the seed is defined, e.g. <code>^seeds</code> will match seeds defined in <code>./seeds/_seeds.yml</code>.</li>
 <li><code>Semantic models</code>: The original file path to the properties file where the semantic model is defined, e.g. <code>^models/marts/finance</code> will match semantic models defined in <code>./models/marts/finance/_finance__semantic_models.yml</code>.</li>

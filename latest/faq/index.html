@@ -1354,12 +1354,11 @@
 </span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="w">    </span>├──<span class="w"> </span>tests
 </span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="w">    </span>└──<span class="w"> </span>package.json
 </span></code></pre></div>
-<p>To ease configuration you can use <code>exclude</code> or <code>include</code> at the global level (see <a href=".././configuration/">Config File</a> for more details). For the above example <code>dbt-bouncer.yml</code> could be configured as:</p>
+<p>Point <code>dbt_artifacts_dir</code> at the dbt project's <code>target</code> directory. The paths that <code>exclude</code> and <code>include</code> match (at the check or the global level, see <a href=".././configuration/">Config File</a>) are relative to the dbt project, as dbt records them (<code>models/...</code>), so they need no <code>dbt-project/</code> prefix. For the above example <code>dbt-bouncer.yml</code> could be configured as:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nt">dbt_artifacts_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dbt-project/target</span>
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="nt">include</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">^dbt-project</span>
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
-</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="nt">manifest_checks</span><span class="p">:</span>
-</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">check_exposure_based_on_non_public_models</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="nt">manifest_checks</span><span class="p">:</span>
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">check_exposure_based_on_non_public_models</span>
 </span></code></pre></div>
 <p><code>dbt-bouncer</code> can now be run from the root directory.</p>
 <h2 id="how-to-set-up-dbt-bouncer-in-a-dbt-mesh">How to set up <code>dbt-bouncer</code> in a dbt Mesh?<a class="headerlink" href="#how-to-set-up-dbt-bouncer-in-a-dbt-mesh" title="Permanent link">#</a></h2>
