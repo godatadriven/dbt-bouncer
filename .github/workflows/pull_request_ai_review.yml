@@ -13,6 +13,7 @@ jobs:
       head_sha: ${{ steps.pr_outputs.outputs.head_sha }}
       pr_number: ${{ steps.pr_outputs.outputs.pr_number }}
       skip: ${{ steps.export.outputs.skip }}
+      verdict: ${{ steps.verdict.outputs.verdict }}
     permissions:
       contents: read
       pull-requests: write
@@ -99,6 +100,7 @@ jobs:
           Use these severity levels for review findings:
           - 🔴 **Issue** — bugs, security problems, missing tests on new checks, breaking changes without migration notes
           - 🟡 **Suggestion** — performance improvements, optional tests, documentation gaps, style nits
+          - Use the 🔴 symbol only to report an issue. Any 🔴 in the comment blocks the merge, so do not write text such as "No 🔴 issues".
           - ✅ **All clear** — explicitly state when a category has no issues (proves it was checked)
 
           ## Adaptive Collapsibility
@@ -196,6 +198,7 @@ jobs:
           prompt: ${{ env.REVIEW_PROMPT }}
 
       - name: Post or update review comment
+        id: post_comment
         if: always() && steps.export.outputs.skip != 'true'
         env:
           BASE_REF: ${{ env.PR_BASE }}
@@ -258,6 +261,51 @@ jobs:
             gh pr comment "$PR_NUMBER" --body-file "$COMMENT_FILE"
           fi
 
+      # Read the file from this run, not the PR comment, so the verdict always
+      # belongs to the reviewed commit.
+      - name: Determine review verdict
+        id: verdict
+        if: always() && steps.post_comment.outcome == 'success'
+        run: |-
+          COMMENT_FILE="/tmp/ai-pr-review-comment.md"
+          if grep -q "Claude analysis was not available" "$COMMENT_FILE"; then
+            VERDICT="unavailable"
+          elif grep -q "🔴" "$COMMENT_FILE"; then
+            VERDICT="issues"
+          else
+            VERDICT="clear"
+          fi
+          echo "verdict=${VERDICT}" >> "$GITHUB_OUTPUT"
+
+  # Report the verdict on the PR head commit. A workflow_run job reports its own
+  # check on main's SHA, so branch protection cannot require it directly. This is
+  # a separate job so that the job that runs Claude has no `statuses: write`.
+  ai_review_status:
+    needs: ai_review
+    # Run when the review failed, but not when CI failed or the run is stale.
+    if: always() && needs.ai_review.result != 'skipped' && needs.ai_review.outputs.skip != 'true'
+    permissions:
+      statuses: write
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Set commit status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          VERDICT: ${{ needs.ai_review.outputs.verdict }}
+        run: |-
+          case "$VERDICT" in
+            clear)  STATE="success"; DESCRIPTION="No blocking issues found" ;;
+            issues) STATE="failure"; DESCRIPTION="Blocking issues found, see the review comment" ;;
+            *)      STATE="error";   DESCRIPTION="Review did not complete, re-run this workflow" ;;
+          esac
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" \
+            -f context="ai-review" \
+            -f description="$DESCRIPTION" \
+            -f state="$STATE" \
+            -f target_url="$RUN_URL"
 
   # Approve and enable auto-merge on Dependabot PRs whose AI review has no
   # 🔴/🟡 findings. GitHub then merges once every required check passes. This
