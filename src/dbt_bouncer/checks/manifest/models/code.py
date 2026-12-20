@@ -54,7 +54,8 @@ def _strip_jinja_and_sql_comments(code: str) -> str:
     """
     code = _JINJA_PATTERN.sub("", code)
     code = JINJA_COMMENT_PATTERN.sub("", code)
-    code = _BLOCK_COMMENT_PATTERN.sub("", code)
+    # A SQL block comment can be the only separator between tokens.
+    code = _BLOCK_COMMENT_PATTERN.sub(" ", code)
     code = _LINE_COMMENT_PATTERN.sub("", code)
     return code
 

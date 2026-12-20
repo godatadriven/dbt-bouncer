@@ -7,6 +7,12 @@ from pydantic import Field
 
 from dbt_bouncer.check_framework.decorator import check, fail
 from dbt_bouncer.check_framework.exceptions import NestedDict
+from dbt_bouncer.checks.manifest.models._test_metadata import (
+    covers_all_rows,
+    is_same_column,
+    kwargs_value,
+    test_kwargs,
+)
 from dbt_bouncer.enums import Materialization
 from dbt_bouncer.types import RegexPattern
 from dbt_bouncer.utils import (
@@ -16,28 +22,6 @@ from dbt_bouncer.utils import (
     is_description_populated,
     require_exactly_one_of_type_pattern_or_types,
 )
-
-
-def _test_kwargs(test_meta):
-    """Return the `kwargs` mapping of a test's metadata (dict or object).
-
-    Returns:
-        dict | object: The kwargs, or an empty dict if absent.
-
-    """
-    return getattr(test_meta, "kwargs", {}) or {}
-
-
-def _kwargs_value(kwargs, key):
-    """Read ``key`` from test kwargs that may be a dict or an object.
-
-    Returns:
-        str: The value, or an empty string if absent.
-
-    """
-    if isinstance(kwargs, dict):
-        return kwargs.get(key, "")
-    return getattr(kwargs, key, "")
 
 
 def _constraint_type(constraint):
@@ -80,7 +64,7 @@ def _single_column_key_columns(model, ctx):
     `dbt_utils.unique_combination_of_columns` or
     `dbt_expectations.expect_compound_columns_to_be_unique` test over it alone, or a
     `primary_key` constraint over it alone: on the model, or on the column when no
-    other column has one (several column-level ones make a composite key). A test
+    other column has one (several column-level ones make a composite key). A disabled test or a test
     with a `where` config or a `row_condition` does not count, nor does a key over
     several columns.
 
@@ -88,27 +72,34 @@ def _single_column_key_columns(model, ctx):
         set[str]: The column names, as the properties file and tests spell them.
 
     """
-    key_columns: set[str] = set()
+    tested_keys: set[str] = set()
     for test in ctx.tests_by_attached_node.get(model.unique_id, []):
         test_metadata = getattr(test, "test_metadata", None)
-        if not test_metadata or getattr(getattr(test, "config", None), "where", None):
+        if not test_metadata or not covers_all_rows(test):
             continue
-        kwargs = _test_kwargs(test_metadata)
-        if _kwargs_value(kwargs, "row_condition"):
-            continue
+        kwargs = test_kwargs(test_metadata)
         name = getattr(test_metadata, "name", "")
         namespace = getattr(test_metadata, "namespace", None)
         if name == "unique" and namespace is None:
-            column_name = _kwargs_value(kwargs, "column_name") or getattr(
+            column_name = kwargs_value(kwargs, "column_name") or getattr(
                 test, "column_name", ""
             )
         elif column_list_kwarg := _COLUMN_LIST_KEY_TESTS.get(f"{namespace}.{name}"):
-            column_name = _single_key_column(_kwargs_value(kwargs, column_list_kwarg))
+            column_name = _single_key_column(kwargs_value(kwargs, column_list_kwarg))
         else:
             continue
         if column_name:
-            key_columns.add(column_name)
+            tested_keys.add(column_name)
 
+    # dbt can quote a test argument while keeping the raw name in model.columns.
+    key_columns = {
+        name
+        for name, column in (model.columns or {}).items()
+        if any(
+            is_same_column(name, key, quoted=getattr(column, "quote", False))
+            for key in tested_keys
+        )
+    }
     column_primary_keys = [
         col_name
         for col_name, col in (model.columns or {}).items()
@@ -172,18 +163,30 @@ def _relationship_column_failure(
         str | None: The failure reason, or ``None`` if the column passes.
 
     """
-    matching_test = None
+    failures = set()
     for test_meta in relationship_tests:
-        if _kwargs_value(_test_kwargs(test_meta), "column_name") == col_name:
-            matching_test = test_meta
-            break
+        kwargs = test_kwargs(test_meta)
+        if kwargs_value(kwargs, "column_name") != col_name:
+            continue
+        reason = _relationship_target_failure(
+            kwargs, target_column_pattern, target_model_pattern
+        )
+        if reason is None:
+            return None
+        failures.add(reason)
 
-    if matching_test is None:
-        return "no relationships test found"
+    return "; ".join(sorted(failures)) or "no relationships test found"
 
-    kwargs = _test_kwargs(matching_test)
-    target_field = _kwargs_value(kwargs, "field")
-    target_to = _kwargs_value(kwargs, "to")
+
+def _relationship_target_failure(kwargs, target_column_pattern, target_model_pattern):
+    """Check both target patterns against a single relationship.
+
+    Returns:
+        str | None: The first mismatch, or None if both patterns match.
+
+    """
+    target_field = kwargs_value(kwargs, "field")
+    target_to = kwargs_value(kwargs, "to")
 
     if target_column_pattern and not re.search(target_column_pattern, target_field):
         return f'target column "{target_field}" does not match pattern "{target_column_pattern}"'
@@ -272,7 +275,7 @@ def check_model_column_has_specified_test(
 
     Parameters:
         column_name_pattern (str): Regex pattern to match the column name.
-        skip_single_column_keys (bool): Leave out each column that is, on its own, a unique key of the model, so that a pattern such as `_key$` does not also select the model's own key. A column counts when it has dbt's built-in `unique` test, a `dbt_utils.unique_combination_of_columns` or `dbt_expectations.expect_compound_columns_to_be_unique` test over it alone, or a `primary_key` constraint over it alone: on the model, or on the column when no other column of the model has one. Any such column counts, an alternate key included (and a one-to-one model's key that is also a foreign key). A test with a `where` config or a `row_condition` does not count, nor does a key over several columns: their columns are usually foreign keys. Default: `False`.
+        skip_single_column_keys (bool): Leave out each column that is, on its own, a unique key of the model, so that a pattern such as `_key$` does not also select the model's own key. A column counts when it has dbt's built-in `unique` test, a `dbt_utils.unique_combination_of_columns` or `dbt_expectations.expect_compound_columns_to_be_unique` test over it alone, or a `primary_key` constraint over it alone: on the model, or on the column when no other column of the model has one. Any such column counts, an alternate key included (and a one-to-one model's key that is also a foreign key). A disabled test or a test with a `where` config or a `row_condition` does not count, nor does a key over several columns: their columns are usually foreign keys. Default: `False`.
         test_name (str): Name of the test to check for.
 
     Receives:
@@ -626,10 +629,10 @@ def check_model_columns_have_relationship_tests(
 
     Parameters:
         column_name_pattern (str): Regex pattern to match column names that require a relationships test.
-        skip_single_column_keys (bool): Leave out each column that is, on its own, a unique key of the model, so that a pattern such as `_key$` does not also select the model's own key. A column counts when it has dbt's built-in `unique` test, a `dbt_utils.unique_combination_of_columns` or `dbt_expectations.expect_compound_columns_to_be_unique` test over it alone, or a `primary_key` constraint over it alone: on the model, or on the column when no other column of the model has one. Any such column counts, an alternate key included (and a one-to-one model's key that is also a foreign key). A test with a `where` config or a `row_condition` does not count, nor does a key over several columns: their columns are usually foreign keys. Default: `False`.
+        skip_single_column_keys (bool): Leave out each column that is, on its own, a unique key of the model, so that a pattern such as `_key$` does not also select the model's own key. A column counts when it has dbt's built-in `unique` test, a `dbt_utils.unique_combination_of_columns` or `dbt_expectations.expect_compound_columns_to_be_unique` test over it alone, or a `primary_key` constraint over it alone: on the model, or on the column when no other column of the model has one. Any such column counts, an alternate key included (and a one-to-one model's key that is also a foreign key). A disabled test or a test with a `where` config or a `row_condition` does not count, nor does a key over several columns: their columns are usually foreign keys. Default: `False`.
         target_column_pattern (str | None): Regex pattern the target column (`field`) of the relationships test must match. If not provided, any target column is accepted.
         target_model_pattern (str | None): Regex pattern the target model of the relationships test must match. If not provided, any target model is accepted.
-        accepted_relationship_tests (list[str]): Tests that count as a relationships test, matched on the name and namespace in their `test_metadata`. A name without a namespace (`relationships_where`) matches a test of that name whatever its namespace, including none. A name with one (`dbt_utils.relationships_where`) matches only a test whose namespace is recorded, which dbt does only when the properties file writes it (`- dbt_utils.relationships_where:`); dbt 1.x records a bare `- relationships_where:` with no namespace, even though it runs dbt_utils's test. (Unlike `accepted_uniqueness_tests` on `check_model_has_unique_test`, where a name without a namespace matches only a test with none: here it matches any, so that the default keeps counting a `relationships` test however it is written.) Each counted test is read like `relationships`: its `column_name`, `to` and `field` arguments. Default: `["relationships"]`.
+        accepted_relationship_tests (list[str]): Tests that count as a relationships test, matched on the name and namespace in their `test_metadata`. A name without a namespace (`relationships_where`) matches a test of that name whatever its namespace, including none. A name with one (`dbt_utils.relationships_where`) matches only a test whose namespace is recorded, which dbt does only when the properties file writes it (`- dbt_utils.relationships_where:`); dbt 1.x records a bare `- relationships_where:` with no namespace, even though it runs dbt_utils's test. (Unlike `accepted_uniqueness_tests` on `check_model_has_unique_test`, where a name without a namespace matches only a test with none: here it matches any, so that the default keeps counting a `relationships` test however it is written.) At least one accepted test on the column must satisfy all configured target patterns. Each counted test is read like `relationships`: its `column_name`, `to` and `field` arguments. Default: `["relationships"]`.
 
     Receives:
         model (ModelNode): The ModelNode object to check.
