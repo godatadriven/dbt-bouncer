@@ -100,7 +100,7 @@ jobs:
           Use these severity levels for review findings:
           - 🔴 **Issue** — bugs, security problems, missing tests on new checks, breaking changes without migration notes
           - 🟡 **Suggestion** — performance improvements, optional tests, documentation gaps, style nits
-          - Use the 🔴 symbol only to report an issue. Any 🔴 in the comment blocks the merge, so do not write text such as "No 🔴 issues".
+          - Use the 🔴 symbol only to report an issue. Any 🔴 outside a ✅ line blocks the merge, so do not write text such as "No 🔴 issues".
           - ✅ **All clear** — explicitly state when a category has no issues (proves it was checked)
 
           ## Adaptive Collapsibility
@@ -270,7 +270,8 @@ jobs:
           COMMENT_FILE="/tmp/ai-pr-review-comment.md"
           if grep -q "Claude analysis was not available" "$COMMENT_FILE"; then
             VERDICT="unavailable"
-          elif grep -q "🔴" "$COMMENT_FILE"; then
+          # A ✅ line reports no issue, but can quote the 🔴 symbol.
+          elif grep -v "✅" "$COMMENT_FILE" | grep "🔴" > /dev/null; then
             VERDICT="issues"
           else
             VERDICT="clear"
