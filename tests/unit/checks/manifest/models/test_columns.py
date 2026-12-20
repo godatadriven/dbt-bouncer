@@ -443,6 +443,44 @@ class TestCheckModelColumnsHaveRelationshipTests:
             ctx_tests=[_rel_where_test("user_fk", **kwargs)],
         )
 
+    @pytest.mark.parametrize("reverse", [False, True])
+    @pytest.mark.parametrize(
+        ("first", "second", "check_fn"),
+        [
+            pytest.param(
+                _rel_test("user_fk", to="ref('stg_users')"),
+                _rel_where_test("user_fk", to="ref('pkg', 'dim_users', v=1)"),
+                check_passes,
+                id="one_valid_target",
+            ),
+            pytest.param(
+                _rel_test("user_fk", field="user_id"),
+                _rel_where_test("user_fk", to="ref('stg_users')"),
+                check_fails,
+                id="patterns_must_match_the_same_test",
+            ),
+            pytest.param(
+                _rel_test("user_fk", to="ref('stg_users')"),
+                _rel_where_test("user_fk", to="ref('int_users')"),
+                check_fails,
+                id="neither_model_matches",
+            ),
+        ],
+    )
+    def test_multiple_relationship_tests(self, first, second, check_fn, reverse):
+        check_fn(
+            "check_model_columns_have_relationship_tests",
+            accepted_relationship_tests=[
+                "relationships",
+                "dbt_utils.relationships_where",
+            ],
+            column_name_pattern="_fk$",
+            target_column_pattern="_pk$",
+            target_model_pattern="^dim_",
+            model={"columns": _cols("user_fk")},
+            ctx_tests=[second, first] if reverse else [first, second],
+        )
+
     def test_accepted_relationship_tests_must_not_be_empty(self):
         with pytest.raises(ValidationError, match="at least 1 item"):
             check_passes(
@@ -1472,7 +1510,39 @@ _KEY_CASES = [
         True,
         id="column_level_primary_key_constraint",
     ),
+    *[
+        pytest.param(
+            {"columns": _order_cols()},
+            [_unique_test(name)],
+            True,
+            id=f"key_identifier_{name}",
+        )
+        for name in ('"order_key"', "`order_key`", "[order_key]", "ORDER_KEY")
+    ],
+    pytest.param(
+        {
+            "columns": {
+                **_order_cols(),
+                "order_key": {"name": "order_key", "quote": True},
+            }
+        },
+        [_unique_test('"ORDER_KEY"')],
+        False,
+        id="quoted_key_identifiers_differ_in_case",
+    ),
     pytest.param({"columns": _order_cols()}, [], False, id="no_key_declared"),
+    pytest.param(
+        {"columns": _order_cols()},
+        [{**_unique_test("order_key"), "config": {"enabled": False}}],
+        False,
+        id="disabled_unique_is_not_a_key",
+    ),
+    pytest.param(
+        {"columns": _order_cols()},
+        [{**_combination_test(["order_key"]), "config": {"enabled": False}}],
+        False,
+        id="disabled_combination_is_not_a_key",
+    ),
     pytest.param(
         {"columns": _order_cols()},
         [_unique_test("order_key", where="is_current")],

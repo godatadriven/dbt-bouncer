@@ -5,6 +5,11 @@ from typing import Annotated
 from pydantic import Field
 
 from dbt_bouncer.check_framework.decorator import check, fail
+from dbt_bouncer.checks.manifest.models._test_metadata import (
+    covers_all_rows,
+    is_enabled,
+    is_same_column,
+)
 from dbt_bouncer.utils import get_clean_model_name
 
 
@@ -153,9 +158,6 @@ _ANY_ROW_ERROR_IFS = frozenset({"!=0", "<>0", ">0", ">=1"})
 _COUNT_EVERY_ROW_FAIL_CALCS = frozenset({"count(*)", "count(1)"})
 _FAILING_SEVERITY = "error"
 
-# The quote characters dbt may wrap a column name in (`quote: true`), opening to closing.
-_COLUMN_QUOTES = {'"': '"', "`": "`", "[": "]"}
-
 
 def _test_name(test) -> tuple[str | None, str | None]:
     """Return a generic test's namespace and name, as the manifest records them.
@@ -184,16 +186,6 @@ def _tested_column(test) -> str:
     )
 
 
-def _is_enabled(test) -> bool:
-    """Return whether a test runs: dbt 2.0 and Fusion keep disabled tests in `nodes`.
-
-    Returns:
-        bool: False if the test's config sets `enabled: false`.
-
-    """
-    return getattr(getattr(test, "config", None), "enabled", None) is not False
-
-
 def _is_positive_limit(limit) -> bool:
     """Return whether a test's `limit` is a whole number above 0.
 
@@ -210,41 +202,10 @@ def _is_positive_limit(limit) -> bool:
         return False
 
 
-def _unquoted_column(column_name: str) -> tuple[str, bool]:
-    """Strip one layer of quotes from a column name, as dbt writes it with `quote: true`.
-
-    Returns:
-        tuple[str, bool]: The name without its quotes, and whether it had them.
-
-    """
-    closing_quote = _COLUMN_QUOTES.get(column_name[:1])
-    if closing_quote and len(column_name) > 1 and column_name.endswith(closing_quote):
-        return column_name[1:-1], True
-    return column_name, False
-
-
-def _is_same_column(first_column: str, second_column: str) -> bool:
-    """Return whether two column names, as tests write them, name the same column.
-
-    Two quoted names must match exactly. Otherwise the names are compared without
-    their quotes and case-insensitively, since an unquoted name's case depends on
-    the platform.
-
-    Returns:
-        bool: True if both name the same column.
-
-    """
-    first_name, first_is_quoted = _unquoted_column(first_column)
-    second_name, second_is_quoted = _unquoted_column(second_column)
-    if first_is_quoted and second_is_quoted:
-        return first_name == second_name
-    return first_name.casefold() == second_name.casefold()
-
-
 def _can_fail_on_any_row(test) -> bool:
     """Return whether a test checks every row and fails the build on any failure.
 
-    That is: enabled, no `where` filter, severity `error`, dbt's default
+    That is: enabled, no `where` or `row_condition` filter, severity `error`, dbt's default
     `error_if` and `fail_calc` (or a spelling that means the same), and no
     `limit`, or a positive one. A positive `limit` only caps the failing rows
     dbt counts, so the test still fails when any row fails.
@@ -259,8 +220,7 @@ def _can_fail_on_any_row(test) -> bool:
     fail_calc = getattr(test_config, "fail_calc", None) or "count(*)"
     limit = getattr(test_config, "limit", None)
     return (
-        _is_enabled(test)
-        and not getattr(test_config, "where", None)
+        covers_all_rows(test)
         and (limit is None or _is_positive_limit(limit))
         and str(severity).lower() == _FAILING_SEVERITY
         and "".join(str(error_if).split()) in _ANY_ROW_ERROR_IFS
@@ -291,7 +251,7 @@ def check_model_has_unique_test(
 
     Parameters:
         accepted_uniqueness_tests (list[str] | None): List of tests that are accepted as uniqueness tests.
-        count_only_whole_model_tests (bool): Count a uniqueness test (and, with `require_not_null_on_single_column_key`, a `not_null` test) only if it checks every row and fails the build on any failure: enabled (dbt 2.0 and Fusion keep disabled tests in the manifest), no `where` (any `where` counts as a filter, even one that cannot change the result), severity `error`, dbt's default `error_if` (`!= 0`, or `<> 0`, `> 0`, `>= 1`) and `fail_calc` (`count(*)`, or `count(1)`), and no `limit`, or a positive one. Default: `False`.
+        count_only_whole_model_tests (bool): Count a uniqueness test (and, with `require_not_null_on_single_column_key`, a `not_null` test) only if it checks every row and fails the build on any failure: enabled (dbt 2.0 and Fusion keep disabled tests in the manifest), no `where` config or `row_condition` argument, severity `error`, dbt's default `error_if` (`!= 0`, or `<> 0`, `> 0`, `>= 1`) and `fail_calc` (`count(*)`, or `count(1)`), and no `limit`, or a positive one. Default: `False`.
         require_not_null_on_single_column_key (bool): When every accepted uniqueness test of a model is dbt's built-in `unique`, require an enabled `not_null` test on at least one of the columns those tests are on. A model with any other accepted uniqueness test, whether on several columns (e.g. `dbt_utils.unique_combination_of_columns`) or on one (e.g. a custom test, or `dbt_expectations.expect_column_values_to_be_unique` when accepted), is not affected. Default: `False`.
 
     Receives:
@@ -356,7 +316,7 @@ def check_model_has_unique_test(
             unique_tests.append(test)
     if not unique_tests and num_not_counted:
         fail(
-            f"`{get_clean_model_name(model.unique_id)}` has no test for uniqueness of a column that checks every row and fails the build ({num_not_counted} not counted: disabled, a `where`, `limit: 0`, `severity: warn`, or a changed `error_if` or `fail_calc`)."
+            f"`{get_clean_model_name(model.unique_id)}` has no test for uniqueness of a column that checks every row and fails the build ({num_not_counted} not counted: disabled, a `where`, `row_condition`, `limit: 0`, `severity: warn`, or a changed `error_if` or `fail_calc`)."
         )
     if not unique_tests:
         fail(
@@ -370,7 +330,7 @@ def check_model_has_unique_test(
         _tested_column(test)
         for test in model_tests
         if _test_name(test) == (None, "not_null")
-        and _is_enabled(test)
+        and is_enabled(test)
         and (not count_only_whole_model_tests or _can_fail_on_any_row(test))
     ]
     key_columns = sorted({_tested_column(test) for test in unique_tests} - {""})
@@ -379,7 +339,7 @@ def check_model_has_unique_test(
             f"`{get_clean_model_name(model.unique_id)}` tests uniqueness only with `unique` tests that name no column, so no `not_null` test can match them."
         )
     if not any(
-        _is_same_column(key_column, not_null_column)
+        is_same_column(key_column, not_null_column)
         for key_column in key_columns
         for not_null_column in not_null_columns
         if not_null_column

@@ -665,6 +665,38 @@ class TestCheckModelHasUniqueTestNotNull:
 
 
 class TestCheckModelHasUniqueTestWholeModel:
+    @pytest.mark.parametrize(
+        ("condition", "strict", "require_not_null", "check_fn"),
+        [
+            pytest.param("is_current", False, False, check_passes, id="default"),
+            pytest.param("is_current", True, False, check_fails, id="filtered"),
+            pytest.param(None, True, False, check_passes, id="unfiltered"),
+            pytest.param(
+                "is_current", True, True, check_fails, id="unique_needs_not_null"
+            ),
+            pytest.param(None, True, True, check_passes, id="compound_key_counts"),
+        ],
+    )
+    def test_compound_key_row_condition(
+        self, condition, strict, require_not_null, check_fn
+    ):
+        compound = _generic_test(
+            "expect_compound_columns_to_be_unique", namespace="dbt_expectations"
+        )
+        compound["test_metadata"]["kwargs"].update(
+            column_list=["order_id", "version"], row_condition=condition
+        )
+        tests = [compound]
+        if require_not_null:
+            tests.append(_generic_test("unique", "order_id"))
+        check_fn(
+            "check_model_has_unique_test",
+            count_only_whole_model_tests=strict,
+            require_not_null_on_single_column_key=require_not_null,
+            model={},
+            ctx_tests=tests,
+        )
+
     @pytest.mark.parametrize("weakened_config", _WEAKENED_CONFIGS)
     def test_weakened_unique_test_does_not_count(self, weakened_config):
         check_fails(
