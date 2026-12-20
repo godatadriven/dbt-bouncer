@@ -894,6 +894,12 @@ class TestUnmatchedPathPatternWarning:
                 "`(?i)(?s).*STG_ORDERS` would match.",
                 id="several_flag_groups_kept_in_front",
             ),
+            pytest.param(
+                {"include": "(?x)stg_orders|py_order # comment"},
+                "The `include` pattern `(?x)stg_orders|py_order # comment` matches no"
+                " model path (used by check_model_names:0).\n",
+                id="no_hint_when_the_suggestion_does_not_compile",
+            ),
         ],
     )
     def test_an_unmatched_pattern_is_reported(
