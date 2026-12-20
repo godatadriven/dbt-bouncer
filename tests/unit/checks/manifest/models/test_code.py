@@ -9,6 +9,22 @@ _PYTHON_MODEL_BODY = (
 )
 
 
+@pytest.mark.parametrize("comment", ["/* note */", "/* a\nb */", "/**//**/"])
+@pytest.mark.parametrize(
+    ("check_name", "sql"),
+    [
+        ("check_model_does_not_use_cartesian_join", "SELECT a FROM x CROSS{}JOIN y"),
+        ("check_model_does_not_use_select_star", "SELECT{}DISTINCT * FROM x"),
+        ("check_model_hard_coded_references", "SELECT a FROM{}sch.tbl"),
+    ],
+)
+def test_fallback_preserves_token_boundaries(check_name, sql, comment):
+    # Both branches survive neutralization, forcing the regex fallback.
+    template = "{% if flag %}QUERY {% else %}SELECT a FROM y{% endif %}"
+    raw_code = template.replace("QUERY", sql.format(comment))
+    check_fails(check_name, model={"raw_code": raw_code})
+
+
 class TestCheckModelCodeDoesNotContainRegexpPattern:
     @pytest.mark.parametrize(
         ("model_override", "regexp_pattern", "check_fn"),
