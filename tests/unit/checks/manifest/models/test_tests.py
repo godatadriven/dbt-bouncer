@@ -2,6 +2,9 @@ import pytest
 
 from dbt_bouncer.testing import _run_check, check_fails, check_passes
 
+MODEL_1 = "model.package_name.model_1"
+MODEL_2 = "model.package_name.model_2"
+
 
 def _model(name: str) -> dict:
     """Build a model override dict keyed off the model name.
@@ -20,22 +23,48 @@ def _model(name: str) -> dict:
     }
 
 
-def _test_on(model_name: str, *, depends_on: str | None = None) -> dict:
-    """Build a test node attached to `model_name`.
-
-    Args:
-        model_name: The model the test is attached to.
-        depends_on: The model the test depends on, defaulting to `model_name`.
+def _relationships_test(attached_node: str | None, *depends_on: str) -> dict:
+    """Build a `relationships` test on `attached_node`, which is None for a source.
 
     Returns:
         dict: A manifest test node dict.
 
     """
-    target = depends_on if depends_on is not None else model_name
+    return {
+        "attached_node": attached_node,
+        "depends_on": {"nodes": list(depends_on)},
+        "test_metadata": {"name": "relationships"},
+        "unique_id": "test.package_name.relationships.c4baa7acc1",
+    }
+
+
+def _singular_test(*depends_on: str) -> dict:
+    """Build a singular test, which has no `attached_node` or `test_metadata`.
+
+    Returns:
+        dict: A manifest test node dict.
+
+    """
+    return {
+        "attached_node": None,
+        "column_name": None,
+        "depends_on": {"nodes": list(depends_on)},
+        "test_metadata": None,
+        "unique_id": "test.package_name.assert_something",
+    }
+
+
+def _test_on(model_name: str) -> dict:
+    """Build a test node attached to `model_name`.
+
+    Returns:
+        dict: A manifest test node dict.
+
+    """
     return {
         "alias": f"not_null_{model_name}",
         "attached_node": f"model.package_name.{model_name}",
-        "depends_on": {"nodes": [f"model.package_name.{target}"]},
+        "depends_on": {"nodes": [f"model.package_name.{model_name}"]},
         "unique_id": f"test.package_name.not_null_{model_name}.cf6c17daed",
     }
 
@@ -933,8 +962,7 @@ class TestCheckModelTestCoverage:
             pytest.param(
                 100,
                 [_model("model_1"), _model("model_2")],
-                # The test depends on model_2, so model_1 is uncovered.
-                [_test_on("model_1", depends_on="model_2")],
+                [_test_on("model_2")],
                 check_fails,
                 id="less_than_100_percent_coverage",
             ),
@@ -957,12 +985,115 @@ class TestCheckModelTestCoverage:
             ctx_tests=ctx_tests,
         )
 
-    def test_test_without_depends_on_is_ignored(self):
+    @pytest.mark.parametrize(
+        ("ctx_tests", "coverage_pct"),
+        [
+            # dbt 1.x lists the referenced model first, dbt 2.0 the tested one. The
+            # second test shows which of the two models is counted.
+            pytest.param(
+                [
+                    _relationships_test(MODEL_1, MODEL_2, MODEL_1),
+                    _test_on("model_1"),
+                ],
+                50,
+                id="relationships_test_covers_only_the_model_it_is_on_dbt_1",
+            ),
+            pytest.param(
+                [
+                    _relationships_test(MODEL_1, MODEL_1, MODEL_2),
+                    _test_on("model_1"),
+                ],
+                50,
+                id="relationships_test_covers_only_the_model_it_is_on_dbt_2",
+            ),
+            pytest.param(
+                [
+                    _relationships_test(MODEL_1, MODEL_2, MODEL_1),
+                    _test_on("model_2"),
+                ],
+                100,
+                id="referenced_model_with_its_own_test",
+            ),
+            pytest.param(
+                [
+                    _relationships_test(
+                        None, MODEL_2, "source.package_name.source_1.table_1"
+                    )
+                ],
+                0,
+                id="relationships_test_on_a_source",
+            ),
+            pytest.param(
+                [
+                    _relationships_test(
+                        "seed.package_name.seed_1", MODEL_2, "seed.package_name.seed_1"
+                    )
+                ],
+                0,
+                id="relationships_test_on_a_seed",
+            ),
+            pytest.param(
+                [_singular_test(MODEL_1)], 50, id="singular_test_on_one_model"
+            ),
+            # Nothing in the manifest says which of the two is under test.
+            pytest.param(
+                [_singular_test(MODEL_1, MODEL_2)],
+                100,
+                id="singular_test_covers_every_model_it_refers_to",
+            ),
+            pytest.param([_singular_test()], 0, id="singular_test_without_a_ref"),
+            pytest.param(
+                [{**_singular_test(), "depends_on": None}],
+                0,
+                id="singular_test_without_depends_on",
+            ),
+            # dbt 2.0 keeps disabled tests in the manifest, without `depends_on` nodes.
+            pytest.param(
+                [
+                    {
+                        **_test_on("model_1"),
+                        "config": {"enabled": False},
+                        "depends_on": {"nodes": []},
+                    }
+                ],
+                0,
+                id="disabled_generic_test",
+            ),
+            pytest.param(
+                [{**_singular_test(MODEL_1), "config": {"enabled": False}}],
+                0,
+                id="disabled_singular_test",
+            ),
+        ],
+    )
+    def test_which_models_a_test_covers(self, ctx_tests, coverage_pct):
+        ctx_models = [_model("model_1"), _model("model_2")]
         check_passes(
             "check_model_test_coverage",
-            min_model_test_coverage_pct=0,
-            ctx_models=[_model("model_1")],
-            ctx_tests=[{"depends_on": None}],
+            min_model_test_coverage_pct=coverage_pct,
+            ctx_models=ctx_models,
+            ctx_tests=ctx_tests,
+        )
+        if coverage_pct < 100:
+            check_fails(
+                "check_model_test_coverage",
+                min_model_test_coverage_pct=coverage_pct + 1,
+                ctx_models=ctx_models,
+                ctx_tests=ctx_tests,
+                match=rf"Only {coverage_pct}\.0% of models",
+            )
+
+    def test_relationships_test_covers_only_the_version_it_is_on(self):
+        v1, v2 = f"{MODEL_1}.v1", f"{MODEL_1}.v2"
+        check_fails(
+            "check_model_test_coverage",
+            min_model_test_coverage_pct=100,
+            ctx_models=[
+                {**_model("model_1"), "unique_id": v1},
+                {**_model("model_1"), "unique_id": v2},
+            ],
+            ctx_tests=[_relationships_test(v2, v1, v2)],
+            match=r"Only 50\.0% of models",
         )
 
     @pytest.mark.parametrize(
