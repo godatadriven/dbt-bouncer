@@ -425,6 +425,8 @@ def check_model_test_coverage(
 
     !!! info
 
+        A generic test counts for the model it is defined on, not for other models it refers to, such as the parent model of a `relationships` test. A singular test counts for every model it refers to. Disabled tests do not count.
+
         A project with no models passes, as there is nothing left untested.
 
     Example(s):
@@ -441,13 +443,17 @@ def check_model_test_coverage(
         # complete. Returning early also avoids dividing by zero.
         return
 
-    # Build set of model IDs that have at least one test
-    tested_model_ids = {
-        node
-        for test in ctx.tests
-        if test.depends_on
-        for node in (getattr(test.depends_on, "nodes", []) or [])
-    }
+    # `depends_on` of a generic test also lists the models its arguments refer to,
+    # e.g. the parent model of a `relationships` test, so use `attached_node`. A
+    # singular test has no `attached_node`.
+    tested_model_ids = set()
+    for test in ctx.tests:
+        if not is_enabled(test):
+            continue
+        if getattr(test, "test_metadata", None):
+            tested_model_ids.add(getattr(test, "attached_node", None))
+        else:
+            tested_model_ids.update(getattr(test.depends_on, "nodes", []) or [])
     model_ids = {m.unique_id for m in ctx.models}
     num_models_with_tests = len(model_ids & tested_model_ids)
     model_test_coverage_pct = (num_models_with_tests / num_models) * 100
