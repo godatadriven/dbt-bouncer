@@ -49,6 +49,28 @@ class TestCheckExposureBasedOnModel:
                 check_fails,
                 id="below_minimum",
             ),
+            pytest.param(
+                {"depends_on": {"nodes": ["source.package_name.source_1.table_1"]}},
+                100,
+                1,
+                check_fails,
+                id="only_a_source",
+            ),
+            pytest.param(
+                {
+                    "depends_on": {
+                        "nodes": [
+                            "metric.package_name.metric_1",
+                            "model.package_name.model_1",
+                            "source.package_name.source_1.table_1",
+                        ],
+                    },
+                },
+                1,
+                1,
+                check_passes,
+                id="other_nodes_not_counted",
+            ),
         ],
     )
     def test_check_exposure_based_on_model(
