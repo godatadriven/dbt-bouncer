@@ -53,8 +53,9 @@ def check_exposure_based_on_model(
 
     """
     depends_on = exposure.depends_on
-    number_of_upstream_models = (
-        len(getattr(depends_on, "nodes", []) or []) if depends_on else 0
+    # `depends_on.nodes` also lists sources, metrics, seeds and snapshots.
+    number_of_upstream_models = sum(
+        node.split(".")[0] == "model" for node in getattr(depends_on, "nodes", []) or []
     )
 
     if number_of_upstream_models < minimum_number_of_models:
