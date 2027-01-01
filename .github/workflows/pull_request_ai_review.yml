@@ -164,7 +164,7 @@ jobs:
         id: analyse
         if: steps.export.outputs.skip != 'true'
         continue-on-error: true
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           # Fork PRs are safe to review: the workspace is the base branch, the
           # token is GITHUB_TOKEN (contents:read, pull-requests:write), and
@@ -189,7 +189,7 @@ jobs:
         id: analyse_retry
         if: steps.export.outputs.skip != 'true' && steps.analyse.outcome == 'failure'
         continue-on-error: true
-        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           # Fork PRs are safe to review: the workspace is the base branch, the
           # token is GITHUB_TOKEN (contents:read, pull-requests:write), and
